@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "artefact": "accounting",
+  "requirements": [
+    {
+      "id": "accounting-postgresql",
+      "kind": "database",
+      "port": "database (AccountingCompositionOptions.database: runtime pg-compatible pool and runtimeRole)",
+      "contract": "CONTRACT.md",
+      "compatibility": "PostgreSQL 18 or later through a pg-compatible pool; owner schema accounting with separate migration, runtime and diagnostic identities; row-level security; runtime identity without ownership, BYPASSRLS, CREATEROLE or superuser; gate DB-01",
+      "optional": false,
+      "failureBehavior": "Composition or affected operations refuse with ACCOUNTING_DEPENDENCY_UNAVAILABLE; no ephemeral or alternative store is substituted"
+    },
+    {
+      "id": "utc-assurance",
+      "kind": "utc-synchronisation",
+      "port": "time.read() (AccountingCompositionOptions.time) returning a qualified TimeReading",
+      "contract": "CONTRACT.md",
+      "compatibility": "Qualified UTC reading with quality and reference through the host time port; gate UTC-01",
+      "optional": false,
+      "failureBehavior": "Time-dependent commitments fail closed with ACCOUNTING_TIME_UNTRUSTED; reads continue labelled with time quality"
+    }
+  ]
+}

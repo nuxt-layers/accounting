@@ -1,0 +1,387 @@
+{
+  "schemaVersion": "1",
+  "name": "@nuxt-layers/accounting",
+  "version": "0.0.0",
+  "classification": "domain",
+  "status": "target-contract",
+  "provides": [
+    {
+      "capability": "Accounting",
+      "contractVersion": "1",
+      "interfaces": [
+        "books-and-periods",
+        "journal-posting",
+        "receivables-payables",
+        "bank-reconciliation",
+        "budgets-and-allocations",
+        "financial-valuation",
+        "financial-reporting",
+        "authority-reconciliation",
+        "financial-operation-result",
+        "accounting-source",
+        "accounting-events",
+        "accounting-tasks",
+        "accounting-errors",
+        "accounting-http",
+        "accounting-presentation",
+        "help-resources",
+        "internationalisation-resources",
+        "accounting-portability",
+        "accounting-settings",
+        "accounting-health",
+        "accounting-report-source",
+        "accounting-tax",
+        "accounting-schedules"
+      ]
+    }
+  ],
+  "requires": [
+    {
+      "capability": "Audit",
+      "contractVersion": "1",
+      "optional": false,
+      "interfaces": [
+        "evidence-intake"
+      ],
+      "purpose": "evidence intake: the host runs Audit's relay over composition.auditSource; no package dependency"
+    },
+    {
+      "capability": "Caching",
+      "contractVersion": null,
+      "optional": true,
+      "interfaces": [
+        "cache-invalidation",
+        "cache-read",
+        "cache-write"
+      ],
+      "purpose": "optional cache invalidation, read and write through CachePort; absent: authoritative reads",
+      "contractStatus": "unpublished"
+    },
+    {
+      "capability": "Clock",
+      "contractVersion": "1",
+      "optional": false,
+      "interfaces": [
+        "current-time",
+        "temporal-arithmetic",
+        "temporal-validation",
+        "time-zone-interpretation"
+      ],
+      "purpose": "validation, arithmetic and time-zone interpretation from the Clock core package; current time and qualified time reading through the host time port"
+    },
+    {
+      "capability": "Configuration",
+      "contractVersion": "1",
+      "optional": false,
+      "interfaces": [
+        "effective-settings",
+        "setting-declaration"
+      ],
+      "purpose": "setting declarations and effective installation and tenant settings through the host settings port"
+    },
+    {
+      "capability": "Cryptographic",
+      "contractVersion": null,
+      "optional": false,
+      "interfaces": [
+        "content-digests",
+        "cryptographic-profiles"
+      ],
+      "purpose": "qualified digest profiles and canonical content digests; package dependency once the contract is published",
+      "contractStatus": "unpublished"
+    },
+    {
+      "capability": "ErrorNormalisation",
+      "contractVersion": "1",
+      "optional": false,
+      "interfaces": [
+        "normalise-error"
+      ],
+      "purpose": "ACCOUNTING_ERROR_CATALOGUE conforms to the catalogue schema; required peer"
+    },
+    {
+      "capability": "Export",
+      "contractVersion": null,
+      "optional": true,
+      "interfaces": [
+        "generate-file",
+        "render-document"
+      ],
+      "purpose": "optional formatted documents and expanded files through DocumentRenderingPort; absent: native JSON and CSV",
+      "contractStatus": "unpublished"
+    },
+    {
+      "capability": "IamIntegration",
+      "contractVersion": "1",
+      "optional": false,
+      "interfaces": [
+        "access-decision-port",
+        "caller-resolution"
+      ],
+      "purpose": "caller resolution and access decisions passed by the host as resolveCaller and decide"
+    },
+    {
+      "capability": "Integrations",
+      "contractVersion": null,
+      "optional": true,
+      "interfaces": [
+        "connection-management",
+        "provider-operation",
+        "synchronisation"
+      ],
+      "purpose": "optional external accounting authority, feeds and filing through ExternalAccountingPort; absent: native books only",
+      "contractStatus": "unpublished"
+    },
+    {
+      "capability": "LegalCompliance",
+      "contractVersion": null,
+      "optional": false,
+      "interfaces": [
+        "qualified-constraint",
+        "rule-qualification"
+      ],
+      "purpose": "legal and rule qualification and holds through LegalQualificationPort",
+      "contractStatus": "unpublished"
+    },
+    {
+      "capability": "Logging",
+      "contractVersion": null,
+      "optional": true,
+      "interfaces": [
+        "diagnostic-intake"
+      ],
+      "purpose": "optional diagnostic intake through DiagnosticPort",
+      "contractStatus": "unpublished"
+    },
+    {
+      "capability": "MessageQueue",
+      "contractVersion": "1",
+      "optional": true,
+      "interfaces": [
+        "message-handoff"
+      ],
+      "purpose": "optional distributed delivery of the committed outbox; absent: durable local outbox"
+    },
+    {
+      "capability": "Notifications",
+      "contractVersion": null,
+      "optional": true,
+      "interfaces": [
+        "notice-intake"
+      ],
+      "purpose": "optional notices through NoticePort; absent: workspace status",
+      "contractStatus": "unpublished"
+    },
+    {
+      "capability": "Observability",
+      "contractVersion": null,
+      "optional": true,
+      "interfaces": [
+        "signal-intake"
+      ],
+      "purpose": "optional signals through SignalPort; absent: redacted local readiness",
+      "contractStatus": "unpublished"
+    },
+    {
+      "capability": "Party",
+      "contractVersion": null,
+      "optional": true,
+      "interfaces": [
+        "party-reference"
+      ],
+      "purpose": "optional qualified party references through PartyReferencePort",
+      "contractStatus": "unpublished"
+    },
+    {
+      "capability": "Privacy",
+      "contractVersion": null,
+      "optional": false,
+      "interfaces": [
+        "disclosure-constraint",
+        "retention-coordination"
+      ],
+      "purpose": "disclosure and retention constraints through PrivacyConstraintPort",
+      "contractStatus": "unpublished"
+    },
+    {
+      "capability": "Scheduler",
+      "contractVersion": null,
+      "optional": true,
+      "interfaces": [
+        "occurrence-dispatch",
+        "schedule-registration"
+      ],
+      "purpose": "optional unattended occurrences through OccurrencePort and handleOccurrence; absent: manual initiation",
+      "contractStatus": "unpublished"
+    },
+    {
+      "capability": "Search",
+      "contractVersion": null,
+      "optional": true,
+      "interfaces": [
+        "search-query"
+      ],
+      "purpose": "optional reusable discovery through SearchQueryPort; absent: native structured search",
+      "contractStatus": "unpublished"
+    },
+    {
+      "capability": "StorageService",
+      "contractVersion": "1",
+      "optional": true,
+      "interfaces": [
+        "file-deletion",
+        "file-delivery",
+        "file-placement"
+      ],
+      "purpose": "optional object custody through AccountingFileStore, a subset of StorageService; absent: bounded database staging"
+    },
+    {
+      "capability": "Subscription",
+      "contractVersion": null,
+      "optional": true,
+      "interfaces": [
+        "entitlement-decision"
+      ],
+      "purpose": "optional entitlement decisions through EntitlementPort; absent: refuse where policy mandates entitlement",
+      "contractStatus": "unpublished"
+    },
+    {
+      "capability": "ThemeManagement",
+      "contractVersion": "1",
+      "optional": true,
+      "interfaces": [
+        "effective-theme"
+      ],
+      "purpose": "optional presentation styling; absent: headless only"
+    },
+    {
+      "capability": "UI",
+      "contractVersion": "1",
+      "optional": true,
+      "interfaces": [
+        "component-library"
+      ],
+      "purpose": "optional component library for the workspace; absent: headless only"
+    },
+    {
+      "capability": "UuidGenerator",
+      "contractVersion": null,
+      "optional": false,
+      "interfaces": [
+        "generate-uuid"
+      ],
+      "purpose": "version 7 identifiers; package dependency once the contract is published",
+      "contractStatus": "unpublished"
+    },
+    {
+      "capability": "Workflow",
+      "contractVersion": null,
+      "optional": true,
+      "interfaces": [
+        "approval-case",
+        "approval-outcome"
+      ],
+      "purpose": "optional mandated procedures through ProcedurePort; absent: hold or refuse affected actions",
+      "contractStatus": "unpublished"
+    }
+  ],
+  "publicExports": [
+    ".",
+    "./contracts",
+    "./server",
+    "./migrations",
+    "./client",
+    "./testing",
+    "./messages"
+  ],
+  "ports": [
+    {
+      "port": "database",
+      "optional": false
+    },
+    {
+      "port": "resolveCaller",
+      "optional": false
+    },
+    {
+      "port": "decide",
+      "optional": false
+    },
+    {
+      "port": "time",
+      "optional": false
+    },
+    {
+      "port": "settings",
+      "optional": false
+    },
+    {
+      "port": "legal",
+      "optional": false
+    },
+    {
+      "port": "privacy",
+      "optional": false
+    },
+    {
+      "port": "evidence",
+      "optional": false
+    },
+    {
+      "port": "policy",
+      "optional": true
+    },
+    {
+      "port": "procedures",
+      "optional": true
+    },
+    {
+      "port": "external",
+      "optional": true
+    },
+    {
+      "port": "occurrences",
+      "optional": true
+    },
+    {
+      "port": "entitlements",
+      "optional": true
+    },
+    {
+      "port": "parties",
+      "optional": true
+    },
+    {
+      "port": "files",
+      "optional": true
+    },
+    {
+      "port": "documents",
+      "optional": true
+    },
+    {
+      "port": "notices",
+      "optional": true
+    },
+    {
+      "port": "diagnostics",
+      "optional": true
+    },
+    {
+      "port": "signals",
+      "optional": true
+    },
+    {
+      "port": "cache",
+      "optional": true
+    },
+    {
+      "port": "search",
+      "optional": true
+    }
+  ],
+  "integration": {
+    "consumers": "business modules submit owner-authored source facts and read results through the public contract; they never write journals, balances or Accounting tables",
+    "composition": "one createAccounting operation in a Nitro plugin; host wires tasks, outbox, audit source and registrations within the ADR-0012 budget; persistence follows ADR-0002"
+  }
+}
