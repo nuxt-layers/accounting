@@ -2,11 +2,9 @@
 
 > **In short:** reliable books, controlled financial commitments and a defensible account of financial position and performance, as a Nuxt layer with a complete headless service.
 
-> AI-driven development follows the [governing development protocol](https://github.com/nuxt-layers/architecture/blob/master/CONTRIBUTING.md).
-
 Accounting is a domain capability. Finance staff use it to establish books, record and explain transactions, manage receivables and payables, reconcile bank accounts, value stock and assets, control budgets, close periods, and prepare financial statements and tax returns. Business modules submit source facts; Accounting alone decides their financial effect.
 
-**This repository currently holds the public contract and repository declarations only. There is no implementation, package or release, and no behaviour described in the contract has been verified.**
+**This repository contains the public contract and declarations only, without implementation or release.**
 
 ## Responsibility
 
@@ -20,7 +18,7 @@ Accounting is a domain capability. Finance staff use it to establish books, reco
 - [Changelog](CHANGELOG.md): material changes, newest first.
 - [Resources](RESOURCES.md): governing design, decisions and external references, with revisions.
 - [Capability declaration](capability.json), [infrastructure requirements](infrastructure-requirements.json) and [toolchain record](toolchain.json).
-- [Contributing](CONTRIBUTING.md) and [machine-assisted development instructions](AGENTS.md).
+- [Contributing](CONTRIBUTING.md) and [machine-assisted development instructions](AGENTS.md) (`CLAUDE.md` imports them).
 
 ## Licence
 

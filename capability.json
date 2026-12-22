@@ -81,14 +81,13 @@
     },
     {
       "capability": "Cryptographic",
-      "contractVersion": null,
+      "contractVersion": "1",
       "optional": false,
       "interfaces": [
         "content-digests",
         "cryptographic-profiles"
       ],
-      "purpose": "qualified digest profiles and canonical content digests; package dependency once the contract is published",
-      "contractStatus": "unpublished"
+      "purpose": "content digests with profile sha256-v1; package dependency"
     },
     {
       "capability": "ErrorNormalisation",
@@ -292,7 +291,8 @@
     "./migrations",
     "./client",
     "./testing",
-    "./messages"
+    "./messages",
+    "./help"
   ],
   "ports": [
     {

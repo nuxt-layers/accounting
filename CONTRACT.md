@@ -12,11 +12,13 @@
 | Status | **Target contract.** It specifies the approved conceptual design as implementable public interfaces. No implementation, package, release or verified behaviour exists yet. |
 | Governing design and decisions | Listed in [RESOURCES.md](RESOURCES.md) |
 
-Everything below is normative for the first implementation. A section stating a reconciliation item identifies a provider binding whose own public contract is missing or differs; Accounting's side of that interface is nevertheless fixed here. When the implementation is accepted, this table changes to the implemented contract version and nothing else changes without a contract revision (§9).
+Everything below is normative and changes only by contract revision (§9). §12 identifies provider bindings whose own public contract is missing or differs; Accounting's side of each such interface is nevertheless fixed here.
 
 The key words **must**, **must not**, **should** and **may** are normative. "Consumer" means any host, artefact, client or test double using this contract.
 
-## Purpose and responsibility
+## 1. Install
+
+### 1.1 Responsibility
 
 Accounting gives a business, charity, individual or installation operator reliable books, control over financial commitments and a defensible account of its financial position and performance. Finance staff establish books, record and explain transactions, manage amounts owed, reconcile cash, value assets and stock, control expenditure, close periods and prepare financial statements and tax returns. An organisation can complete the whole cycle natively, without an external accounting product.
 
@@ -26,7 +28,7 @@ Accounting gives a business, charity, individual or installation operator reliab
 
 A source fact (an invoice, payment confirmation, stock movement, approved payroll liability or budget request) is evidence, never a posting. No host code or external provider may bypass Accounting's validation. A tenant's own books and the installation operator's commercial books are separate entities.
 
-### Operating modes
+### 1.2 Operating modes
 
 | Mode | Selected by | Required providers | Behaviour without it |
 |---|---|---|---|
@@ -37,26 +39,25 @@ A source fact (an invoice, payment confirmation, stock movement, approved payrol
 | Mandated procedures | Policy revision or legal qualification requiring a procedure | Procedure port | Affected actions held or refused |
 | Governed policy | Policy revision declaring governed rule families | Policy outcome port | Affected actions held |
 
-## 1. Install
-
-### 1.1 Package and entry points
+### 1.3 Package and entry points
 
 | Entry point | Environment | Contents |
 |---|---|---|
 | `@nuxt-layers/accounting` | Nuxt configuration | Nuxt layer root: optional presentation, `useAccounting()`, Nitro HTTP routes when enabled |
-| `@nuxt-layers/accounting/contracts` | Any (browser-safe) | All public types in §4, constants (`ACCOUNTING_CONTRACT_VERSION`, `ACCOUNTING_PERMISSIONS`, `ACCOUNTING_ERROR_CATALOGUE`, `ACCOUNTING_EVENT_TYPES`, `ACCOUNTING_AUDIT_TYPES`, `ACCOUNTING_LOG_EVENTS`, `ACCOUNTING_SETTING_DECLARATIONS`, `ACCOUNTING_OPERATIONS`, `ACCOUNTING_HELP_CONTEXTS`), JSON Schemas (`ACCOUNTING_JSON_SCHEMAS`) and pure validators (`validateDecimal`, `validateMoney`, `validateLocalDate`, `validateInstant`, `validateOperationInput`) |
-| `@nuxt-layers/accounting/server` | Node.js server only | `createAccounting(options)`, `AccountingCompositionError`, `accountingSettingsFromValues(values)` |
+| `@nuxt-layers/accounting/contracts` | Any (browser-safe) | All public types in §4, constants (`ACCOUNTING_CONTRACT_VERSION`, `ACCOUNTING_PERMISSIONS`, `ACCOUNTING_ERROR_CATALOGUE`, `ACCOUNTING_EVENT_TYPES`, `ACCOUNTING_AUDIT_TYPES`, `ACCOUNTING_LOG_EVENTS`, `ACCOUNTING_EVENT_SCHEMAS`, `ACCOUNTING_OPERATIONS`, `ACCOUNTING_REPORT_MEASURES`, `ACCOUNTING_HELP_CONTEXTS`), JSON Schemas (`ACCOUNTING_JSON_SCHEMAS`) and pure validators (`validateDecimal`, `validateMoney`, `validateLocalDate`, `validateInstant`, `validateOperationInput`) |
+| `@nuxt-layers/accounting/server` | Node.js server only | `createAccounting(options)`, `AccountingCompositionError`, `ACCOUNTING_SETTING_DECLARATIONS`, `accountingSettingsFromValues(values)` |
 | `@nuxt-layers/accounting/migrations` | Node.js, migration identity only | `migrateAccounting({ pool, runtimeRole, schema? })`, `ACCOUNTING_MIGRATIONS` |
 | `@nuxt-layers/accounting/client` | Any | `createAccountingClient({ baseUrl, fetch? })`: typed HTTP client for every operation in §4.6 |
 | `@nuxt-layers/accounting/testing` | Test runtime only | `createAccountingTestDouble(options)`: owner-supplied substitute (§10), refused when `NODE_ENV=production` or without `{ testOnly: true }` |
-| `@nuxt-layers/accounting/messages` | Any | `accountingMessages` (complete en-GB catalogue), `createAccountingMessages(overrides)` |
+| `@nuxt-layers/accounting/messages` | Any | `ACCOUNTING_MESSAGES` (complete en-GB catalogue), `AccountingMessageKey`, `createAccountingMessages(overrides)` |
+| `@nuxt-layers/accounting/help` | Any | `ACCOUNTING_HELP_TOPICS` (native help, §6.6) |
 
 No other path is public. Types are compiled declarations; consumers never compile Accounting source.
 
-### 1.2 Runtime and dependencies
+### 1.4 Runtime and dependencies
 
-- Node.js 22 or later on the server; current Chromium, Firefox and WebKit for the optional workspace and client.
-- Runtime dependencies declared by the package (consumers do not add them): the Clock core (temporal validation, arithmetic and time-zone interpretation), Error Normalisation (required peer, declared directly by the host as the Clock and Configuration contracts require), the UUID Generator and Cryptographic libraries once their public contracts are accepted (§12).
+- Node.js 26.14.0 or later on the server (the Clock core requires native `Temporal`); current Chromium, Firefox and WebKit for the optional workspace and client.
+- Runtime dependencies declared by the package (consumers do not add them): the Clock core (temporal validation, arithmetic and time-zone interpretation), Error Normalisation (required peer, declared directly by the host as the Clock and Configuration contracts require), the Cryptographic library (content digests, §3.2) and the UUID Generator once its public contract is published (§12).
 - Peer dependencies: `nuxt` `^4.7.0` only when the Nuxt layer root is used. Headless consumers install no framework.
 - The host owns its Nuxt, Vue and Vue Router installation.
 
@@ -66,13 +67,13 @@ Development dependency, after acceptance (the exact accepted commit replaces the
 "@nuxt-layers/accounting": "github:nuxt-layers/accounting#<accepted-commit-sha>"
 ```
 
-### 1.3 Database provisioning
+### 1.5 Database provisioning
 
 1. The infrastructure operator allocates the `accounting` database owner (migration, runtime and diagnostic identities) through the selected environment's allocation procedure.
 2. An operator runs `migrateAccounting({ pool: migrationPool, runtimeRole })` with the migration identity only. It requires PostgreSQL 18 or later, creates and versions schema `accounting` (or `schema`), applies forward-only migrations transactionally with a digest ledger, enables row-level security on every tenant-scoped table and grants the runtime role only the privileges it needs. It refuses a runtime role that owns the schema, has `BYPASSRLS`, `CREATEROLE` or superuser attributes, an unrecorded migration history, or an older incompatible schema written by a newer release.
 3. The host passes only the runtime pool to `createAccounting`. Migration credentials never enter an operational host.
 
-### 1.4 One composition operation
+### 1.6 One composition operation
 
 Headless (Node.js server):
 
@@ -81,6 +82,7 @@ import { createAccounting } from '@nuxt-layers/accounting/server'
 
 const accounting = await createAccounting({
   database: { pool, runtimeRole: 'accounting_runtime' },
+  installationId,
   resolveCaller, decide,
   time: { read: readQualifiedTime },
   settings: { read: readAccountingSettings },
@@ -115,11 +117,11 @@ Mandatory law and ledger invariants > installation (Configuration `platform` sco
 
 ### 2.3 Installation and tenant settings (declared with Configuration)
 
-Accounting exports `ACCOUNTING_SETTING_DECLARATIONS`: owner `accounting`, version `1`, scopes `platform` and `tenant`, visibility `server`, sensitivity `organisational`, with exported bounds and a `validate(key, value)` function. The host declares them through Configuration's public declaration operation and supplies effective values through the settings port (§3.1). `accountingSettingsFromValues(values)` parses a snapshot; a missing, unknown or out-of-bounds value cannot become an effective setting.
+`@nuxt-layers/accounting/server` exports `ACCOUNTING_SETTING_DECLARATIONS` (§4.16) in the shape Configuration's `defineConfigurationSetting` accepts: owner `accounting`, version `1`, scopes `platform` and `tenant`, visibility `server`, sensitivity `organisational`. The host passes `ACCOUNTING_SETTING_DECLARATIONS.map(defineConfigurationSetting)` in Configuration's `catalogue` and supplies effective values through the settings port (§3.1), reading them with server visibility for the tenant. `accountingSettingsFromValues(values)` parses a snapshot; a missing, unknown or out-of-bounds value cannot become an effective setting.
 
 | Key | Type / default | Bounds | Effect |
 |---|---|---|---|
-| `accounting.allowed-profiles` | `string[]` / none (required) | non-empty; known rule-profile IDs | Rule profiles books may select; not legal qualification |
+| `accounting.allowed-profiles` | `string[]` / `[]` | known rule-profile IDs; must be non-empty before a book can be activated | Rule profiles books may select; not legal qualification |
 | `accounting.enabled-modes` | `('native' \| 'external')[]` / `['native']` | must contain `native` | `external` permits external-authority transitions |
 | `accounting.page-limit` | integer / 200 | 1–200 | Maximum list page size |
 | `accounting.batch-limit` | integer / 1000 | 1–1000 | Maximum rows per bulk request |
@@ -167,6 +169,7 @@ interface AccountingCompositionOptions {
     runtimeRole: string             // checked against the connection's actual role
     schema?: string                 // default 'accounting'
   }
+  installationId: Uuid              // stable identifier of this installation: digest context and health resource
   resolveCaller(event: unknown): Promise<AccountingCaller | null>
   decide(caller: AccountingCaller, action: AccountingPermissionName, resource: AccountingAccessResource): Promise<AccessDecision>
   time: { read(): Promise<TimeReading> }
@@ -197,11 +200,11 @@ interface PgCompatiblePool {
 
 interface AccountingCaller {
   tenantId: Uuid                    // resolved server-side, never from the request body
-  subjectId: Uuid | null            // the person or service principal; null only for refused anonymous calls
+  subjectId: Token | null           // Authentication's opaque principalId; null only for refused anonymous calls
   kind: 'person' | 'service'
   serviceId?: string                // the executing service for system handlers
   delegation?: { grantRef: string; expiresAt: Instant }
-  assurance: { level: 'aal1' | 'aal2'; phishingResistant: boolean; authenticatedAt: Instant }
+  assurance: { level: 'aal1' | 'aal2' | null; phishingResistant: boolean; authenticatedAt: Instant }   // level null only for kind 'service'
 }
 
 interface AccountingAccessResource {
@@ -221,7 +224,9 @@ interface TimeReading { time: Instant; quality: 'qualified' | 'degraded' | 'unkn
 interface SettingsSnapshot { values: Readonly<Record<string, unknown>>; revision: string; provenance: Readonly<Record<string, string>> }
 ```
 
-`resolveCaller` returning `null`, throwing or returning an invalid shape is `ACCOUNTING_UNAUTHENTICATED`. `decide` throwing, timing out or returning anything other than `{ allowed: true }` refuses. Accounting applies its own assurance and separation-of-duties rules (§5.2) in addition to `decide`. `time.read()` with `quality` other than `qualified` refuses time-dependent commitments, approvals and expiries with `ACCOUNTING_TIME_UNTRUSTED`; confirmed reads remain available and are labelled with their last confirmed time.
+A host adapting Authentication maps `principalId` to `subjectId`, `kind`, `assurance.level`, `assurance.phishingResistant` and `authenticatedAt`, and takes `tenantId` from its own server-side tenant resolution. It returns `null` for a `guest` principal. A person with a `null` assurance level is refused.
+
+`resolveCaller` returning `null`, throwing or returning an invalid shape is `ACCOUNTING_UNAUTHENTICATED`. `decide` throwing, timing out or returning anything other than `{ allowed: true }` refuses. Accounting applies its own assurance and separation-of-duties rules (§5.2) in addition to `decide`. `time.read()` with `quality` other than `qualified` refuses time-dependent commitments, approvals and expiries with `ACCOUNTING_TIME_UNTRUSTED`; confirmed reads remain available and are labelled with their last confirmed time. The host composes the reading from its Clock instant and the infrastructure operator's UTC assurance evidence; a Clock reading alone is not qualified.
 
 ```ts
 interface LegalQualificationPort {
@@ -249,7 +254,9 @@ Legal or privacy `unknown`, a thrown error or a missing answer fails closed for 
 
 ### 3.2 Supplied by package dependencies, not by the host
 
-Exact-decimal arithmetic, temporal validation and calendar arithmetic (Clock core), UUID generation (UUID Generator), canonical content digests (Cryptographic) and error normalisation (Error Normalisation catalogue schema 1) are consumed as declared package dependencies. The host passes nothing for them.
+Exact-decimal arithmetic, temporal validation and calendar arithmetic (Clock core), UUID generation (UUID Generator), content digests (Cryptographic) and error normalisation (Error Normalisation catalogue schema 1) are consumed as declared package dependencies. The host passes nothing for them beyond `installationId`.
+
+**Digests.** Accounting calls Cryptographic's `generateDigest` and `verifyDigest` with ownership `tenant`, profile `sha256-v1`, a policy that permits only that profile, and a context of `{ installation: installationId, source: 'accounting', purpose, scope: 'tenant', tenant: tenantId, resource, resourceVersion }`. The `authority` check it supplies is its own completed authorisation of the current operation. A public `Digest` is the profile and the 64 lower-case hexadecimal characters of the 32 digest bytes. Accounting owns the canonical representation it digests; consumers echo digests and never compute them.
 
 ### 3.3 Optional providers
 
@@ -281,8 +288,8 @@ interface PolicyOutcomePort {
 }
 
 interface ProcedurePort {
-  open(input: { tenantId: Uuid; bookId: Uuid; action: OperationName; resourceRef: ResourceRef; contentDigest: Digest; requesterId: Uuid; procedureKind: string; correlationId: string }): Promise<{ caseRef: string; status: 'opened' | 'unavailable' }>
-  outcome(caseRef: string): Promise<{ status: 'pending' | 'completed' | 'rejected' | 'expired' | 'unknown'; boundDigest: Digest | null; boundResource: ResourceRef | null; decidedBy: readonly Uuid[]; decidedAt: Instant | null; expiresAt: Instant | null; evidenceRef: string | null }>
+  open(input: { tenantId: Uuid; bookId: Uuid; action: OperationName; resourceRef: ResourceRef; contentDigest: Digest; requesterId: Token; procedureKind: string; correlationId: string }): Promise<{ caseRef: string; status: 'opened' | 'unavailable' }>
+  outcome(caseRef: string): Promise<{ status: 'pending' | 'completed' | 'rejected' | 'expired' | 'unknown'; boundDigest: Digest | null; boundResource: ResourceRef | null; decidedBy: readonly Token[]; decidedAt: Instant | null; expiresAt: Instant | null; evidenceRef: string | null }>
 }
 
 interface ExternalAccountingPort {
@@ -341,8 +348,8 @@ interface AccountingComposition {
   discoverySource: AccountingDiscoverySource // §4.13
   permissions: readonly AuthorisationPermissionDefinition[]   // register with the access-decision provider (§5)
   errorCatalogue: AccountingErrorCatalogue   // §4.9
-  auditTypes: typeof ACCOUNTING_AUDIT_TYPES  // §4.12
-  settingDeclarations: readonly AccountingSettingDeclaration[]
+  auditTypes: readonly AccountingAuditDefinition[]   // §4.12
+  settingDeclarations: readonly AccountingSettingDeclaration[]   // the same values as ACCOUNTING_SETTING_DECLARATIONS
   readiness(scope?: { tenantId: Uuid; bookId?: Uuid }): Promise<AccountingReadiness>
   stop(options?: { drainMilliseconds?: number }): Promise<void>
 }
@@ -363,7 +370,7 @@ The host must:
 - run `accounting.tasks` on its scheduler;
 - relay `outbox` to Message Queue when distributed delivery is selected (otherwise external subscribers receive nothing and local operation is unaffected);
 - run Audit's relay over `auditSource` (Accounting never imports Audit);
-- register `permissions` with Authorisation, `auditTypes` with Audit and `settingDeclarations` with Configuration;
+- register `permissions` with Authorisation, `auditTypes` with Audit (adding its own policy revision and retention class) and `settingDeclarations` with Configuration;
 - pass subscribed source facts to `handleSourceFact` and scheduler occurrences to `handleOccurrence`;
 - call `stop()` on shutdown.
 
@@ -394,10 +401,10 @@ type Duration = string        // ISO 8601 duration
 
 interface Money { amount: Decimal; currency: CurrencyCode }
 interface Quantity { value: Decimal; unit: Reference }
-interface Digest { profile: Token; value: string }          // opaque to consumers; echo, never compute
+interface Digest { profile: 'sha256-v1'; value: string }    // 64 lower-case hex characters; echo, never compute (§3.2)
 interface ExternalRef { owner: Token; type: Token; id: Reference; version?: Reference; tenantId?: Uuid }
 interface ResourceRef { type: AccountingResourceType; id: Uuid; revision?: number }
-interface PrincipalRef { kind: 'person' | 'service'; id: Uuid }
+interface PrincipalRef { kind: 'person' | 'service'; id: Token }   // id is the caller's subjectId
 
 interface Scoped {                     // common fields of every book-scoped record
   id: Uuid; tenantId: Uuid; entityId: Uuid; bookId: Uuid
@@ -922,10 +929,126 @@ interface RecordFactInput extends CommandEnvelope<{
 | `listExceptions` / `resolveException` | `GET B/exceptions` ; `POST B/exceptions/:id/resolve` | `read` / `reconcile.approve` | `Page<AccountingException>` / `AccountingException` | 200 |
 | `listOperations` / `getOperation` / `controlOperation` | `GET B/operations` ; `GET B/operations/:id` ; `POST B/operations/:id/control` | `operation.read` / `operation.read` / `operation.manage` | `Page<Operation>` / `Operation` | 200 |
 | `getSettings` / `requestSettingsChange` | `GET B/settings` ; `POST B/settings` | `read` / `policy.manage` | effective settings with provenance / pending `PolicyRevision` | 200 / 201 |
+| `getSourceStatus` | `GET B/source-status` | `source.submit` (service callers, own registered owner only) or `read` | `SourceStatus` | 200 |
 | `getHealth` | `GET /health` | `operations.health` | `AccountingReadiness` (no financial data) | 200 |
 | `requestDisposition` | `POST B/disposition` | `privacy.manage` | `Disposition` | 200 or 202 |
 
 `getReconciliation`, `getReturn`, `getReport`, `getTransition` and `getImport` are the detail reads that the approved design requires for resuming an interrupted record; they add no capability.
+
+**Source status.** `getSourceStatus` is the source-facing query: it takes one owner, type and id (optionally one revision) and returns only the posting, open-amount, settlement and reservation state of that source, never other counterpart activity. An unknown source returns `posting: 'not-recorded'` with empty arrays. A service caller may ask only about the owner it is registered for (§4.11); anything else is `ACCOUNTING_SCOPE_UNAVAILABLE`. Listing across sources needs `accounting.books:view` or the specialist view permission.
+
+**Query inputs.** Every list input is `ListInput<Filter>`; every filter member is optional and members combine with AND. Date ranges `from`/`to` are inclusive. `B` queries require `bookId`.
+
+```ts
+type InBook<K extends string> = { bookId: Uuid } & Record<K, Uuid>
+type DateRange = { from?: LocalDate; to?: LocalDate }
+
+interface AccountingQueryInputs {
+  listEntities: ListInput<{ kind?: Entity['kind']; status?: Entity['status'] }>
+  getEntity: { entityId: Uuid }
+  listBooks: ListInput<{ status?: Book['status']; purpose?: Book['purpose'] }>
+  getBook: { bookId: Uuid }
+  listPolicies: ListInput<{ state?: PolicyRevision['state']; effectiveOn?: LocalDate }>
+  listAccounts: ListInput<{ type?: Account['type']; controlKind?: Account['controlKind']; active?: boolean }>
+  listPeriods: ListInput<{ fiscalYear?: number; state?: Period['state'] }>
+  listFacts: ListInput<DateRange & { state?: SourceFact['state']; owner?: Token; type?: Token; id?: Reference }>
+  listJournals: ListInput<DateRange & { state?: Journal['state']; kind?: Journal['kind']; periodId?: Uuid; accountId?: Uuid; owner?: Token; type?: Token; id?: Reference }>
+  getJournal: InBook<'journalId'>
+  listRates: ListInput<DateRange & { currencyFrom?: CurrencyCode; currencyTo?: CurrencyCode; method?: Rate['method']; state?: Rate['state'] }>
+  listOpenItems: ListInput<{ direction?: OpenItem['direction']; state?: OpenItem['state']; disputed?: boolean; partyId?: Reference; dueOnOrBefore?: LocalDate; currency?: CurrencyCode }>
+  getOpenItem: InBook<'openItemId'>
+  listStatements: ListInput<DateRange & { bankAccountId?: Uuid }>
+  listReconciliations: ListInput<{ accountId?: Uuid; state?: Reconciliation['state'] }>
+  getReconciliation: InBook<'reconciliationId'>
+  listValuations: ListInput<{ itemId?: Reference; method?: CostLayer['method']; state?: CostLayer['state']; effectiveOnOrBefore?: LocalDate }>
+  listAssets: ListInput<{ kind?: FinancialAsset['kind']; class?: Token; state?: FinancialAsset['state'] }>
+  listSchedules: ListInput<{ kind?: Schedule['kind']; state?: Schedule['state']; dueOnOrBefore?: LocalDate }>
+  listBudgets: ListInput<{ budgetIds?: readonly Uuid[]; periodId?: Uuid; kind?: Budget['kind']; state?: Budget['state']; dimension?: Token; dimensionValue?: Reference; currency?: CurrencyCode }>
+  getCommitment: InBook<'commitmentId'>
+  listTax: ListInput<{ recordType?: 'record' | 'return'; regimeRef?: Token; periodId?: Uuid }>
+  getReturn: InBook<'returnId'>
+  queryFinancialReport: { bookId: Uuid } & AccountingCommandPayloads['prepareReport']
+  getReport: InBook<'snapshotId'>
+  getAuthority: { bookId: Uuid }
+  getTransition: InBook<'transitionId'>
+  getImport: InBook<'importId'>
+  getExport: InBook<'exportId'>
+  listExceptions: ListInput<{ kind?: AccountingException['kind']; state?: AccountingException['state'] }>
+  listOperations: ListInput<{ state?: OperationState; action?: OperationName }>
+  getOperation: InBook<'operationId'>
+  getSettings: { bookId: Uuid; keys?: readonly string[] }
+  getSourceStatus: { bookId: Uuid; owner: Token; type: Token; id: Reference; sourceRevision?: Reference }
+  getHealth: { bookId?: Uuid }
+}
+```
+
+Over HTTP, path parameters carry the identifiers and every other member is a query parameter of the same name; array members repeat the parameter.
+
+**Results.**
+
+```ts
+interface AccountingQueryResults {
+  listEntities: Page<Entity>; getEntity: Entity; listBooks: Page<Book>; getBook: Book
+  listPolicies: Page<PolicyRevision>; listAccounts: Page<Account>; listPeriods: Page<Period>; listFacts: Page<SourceFact>
+  listJournals: Page<Journal>; getJournal: Journal; listRates: Page<Rate>
+  listOpenItems: Page<OpenItem>; getOpenItem: OpenItem; listStatements: Page<Statement>
+  listReconciliations: Page<Reconciliation>; getReconciliation: ReconciliationDetail
+  listValuations: Page<CostLayer>; listAssets: Page<FinancialAsset>; listSchedules: Page<Schedule>
+  listBudgets: Page<Budget>; getCommitment: Commitment; listTax: Page<TaxRecord | TaxReturn>; getReturn: TaxReturn
+  queryFinancialReport: ReportSnapshot; getReport: ReportSnapshot
+  getAuthority: AuthorityStatus; getTransition: AuthorityTransition; getImport: ImportBatch; getExport: ExportDownload
+  listExceptions: Page<AccountingException>; listOperations: Page<Operation>; getOperation: Operation
+  getSettings: EffectiveSettings; getSourceStatus: SourceStatus; getHealth: AccountingReadiness
+}
+
+interface AccountingCommandResults {
+  createEntity: Entity; changeEntity: Entity; createBook: Book; changeBook: Book
+  proposePolicy: PolicyRevision; approvePolicy: PolicyRevision; saveAccount: Account
+  definePeriods: readonly Period[]; changePeriod: Period; previewClose: ClosePreview
+  closePeriod: { period: Period; snapshotId: Uuid | null }
+  recordFact: SourceFact; previewRecognition: RecognitionProposal
+  saveJournal: Journal; validateJournal: Journal; approveJournal: Journal; postJournal: Journal
+  cancelJournal: Journal; correctJournal: Journal; proposeWriteOff: Journal; approveRate: Rate
+  allocateSettlement: Allocation; reverseAllocation: Allocation; setDispute: OpenItem; importStatement: Statement
+  startReconciliation: Reconciliation; matchReconciliation: Reconciliation
+  finishReconciliation: Reconciliation; reopenReconciliation: Reconciliation
+  prepareValuation: ValuationProposal; changeFinancialAsset: { asset: FinancialAsset; journalId: Uuid | null }
+  saveSchedule: Schedule; runSchedule: Operation; proposeBudget: Budget; approveBudget: Budget
+  reserveBudget: Commitment; changeCommitment: Commitment
+  prepareReturn: TaxReturn; approveReturn: TaxReturn; submitReturn: Operation; recordFilingEvidence: TaxReturn
+  prepareReport: ReportSnapshot; approveReport: ReportSnapshot; issueReport: ReportSnapshot
+  previewTransition: AuthorityTransition; executeTransition: Operation; resolveTransition: AuthorityTransition
+  stageImport: ImportBatch; validateImport: ImportBatch; commitImport: ImportBatch; requestExport: ExportBatch
+  resolveException: AccountingException; controlOperation: Operation
+  requestSettingsChange: PolicyRevision; requestDisposition: Disposition
+}
+
+interface SourceStatus {
+  sourceRef: ExternalRef; latestRevision: Reference | null
+  posting: 'not-recorded' | 'held' | 'proposed' | 'posted' | 'corrected'
+  journalIds: readonly Uuid[]
+  openItems: readonly { openItemId: Uuid; state: OpenItem['state']; outstandingMoney: Money; disputed: boolean }[]
+  commitments: readonly { commitmentId: Uuid; state: Commitment['state']; remainingMoney: Money }[]
+  reconciliationRequired: boolean
+}
+interface ReconciliationDetail {
+  reconciliation: Reconciliation; statementLines: readonly StatementLine[]
+  candidates: readonly { statementLineId: Reference; journalId: Uuid; lineNo: number; amount: Decimal; basis: Token }[]   // suggestions only
+}
+interface AuthorityStatus {
+  authority: Book['authority']
+  synchronisation: { checkpoint: Reference | null; confirmedAt: Instant | null; unresolved: number } | null   // null for a native book
+}
+interface EffectiveSettings {
+  policyRevisionId: Uuid | null
+  values: Readonly<Record<string, unknown>>
+  provenance: Readonly<Record<string, 'default' | 'installation' | 'tenant' | 'book'>>
+}
+interface ExportDownload {
+  batch: ExportBatch
+  content: null | { contentType: string; encoding: 'utf-8' | 'base64'; data: string } | { contentType: string; url: string; expiresAt: Instant }
+}
+```
 
 ```ts
 interface ClosePreview { previewId: Uuid; periodId: Uuid; ledgerPosition: number; checks: readonly { check: 'trial-balance' | 'open-items' | 'bank' | 'subledgers' | 'stock' | 'assets' | 'accruals' | 'depreciation' | 'tax' | 'currency' | 'authority' | 'procedures' | 'exceptions'; status: 'passed' | 'blocking' | 'permitted-exception' | 'unknown'; amount: Money | null; exceptionIds: readonly Uuid[] }[]; contentDigest: Digest; expiresAt: Instant }
@@ -940,7 +1063,7 @@ interface AccountingReadiness { state: 'ready' | 'degraded' | 'blocked'; checked
 - Mutations always use `POST`, including cancel, reverse and retire. Path identifiers and any repeated body identifiers must agree, otherwise `400 ACCOUNTING_INVALID_REFERENCE`.
 - Headers: `Idempotency-Key` (equals `idempotencyKey` when both are present), `If-Match: "<revision>"` (equals `expectedRevision`), `X-Correlation-Id` (optional). Responses set `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` and include `X-Correlation-Id`.
 - Command responses return `CommandResult<T>`; query responses return `QueryResult<T>`.
-- Status codes: `200` read or confirmed command, `201` confirmed creation, `202` durable acceptance (`certainty: 'pending'`), `400` or `422` validation (`422` for well-formed input refused by a financial rule such as `UNBALANCED`), `401` unauthenticated, `403` forbidden or step-up required, `404` concealed or absent resource (`ACCOUNTING_SCOPE_UNAVAILABLE`), `409` conflict, `412` stale `If-Match` (`ACCOUNTING_REVISION_CONFLICT`), `413` request or file too large, `429` rate limited, `503` dependency unavailable, `500` unexpected. Every non-2xx body is `{ ok: false, error: AccountingPublicError }` or a `CommandResult` with `error`.
+- Status codes: `200` read or confirmed command, `201` confirmed creation, `202` durable acceptance (`certainty: 'pending'`), `400` or `422` validation (`422` for well-formed input refused by a financial rule such as `UNBALANCED`), `401` unauthenticated or step-up required, `403` forbidden, `404` concealed or absent resource (`ACCOUNTING_SCOPE_UNAVAILABLE`), `409` conflict, `412` stale `If-Match` (`ACCOUNTING_REVISION_CONFLICT`), `413` request or file too large, `429` rate limited, `503` dependency unavailable, `500` unexpected. Every non-2xx body is `{ ok: false, error: AccountingPublicError }` or a `CommandResult` with `error`.
 - State-changing requests must carry an `Origin` equal to the host's own origin; cross-origin requests are refused `403`.
 - There is no unauthenticated route, no public read and no worker route over HTTP.
 
@@ -963,7 +1086,7 @@ Excess input is rejected before processing or allocation. Output guarantees: eve
 
 ### 4.9 Errors
 
-Every public failure is an `AccountingPublicError`. `ACCOUNTING_ERROR_CATALOGUE` (from `/contracts`) is an Error Normalisation catalogue, schema `1`, source `@nuxt-layers/accounting`, revision equal to the contract version, with one definition per row below. Message keys are `accounting.error.<code without prefix, lower case>`, for example `accounting.error.period_closed`. `retry` uses the Error Normalisation vocabulary: `no`; `conditional` (only after the caller changes input, state or authority); `yes` (safe to resend with the same idempotency key, after `retryAfterSeconds` when present).
+Every public failure is an `AccountingPublicError`. `ACCOUNTING_ERROR_CATALOGUE` (from `/contracts`) is an Error Normalisation catalogue, schema `1`, source `accounting`, revision equal to the contract version, with one definition per row below. Message keys are `accounting.error.<code without prefix, lower case>`, for example `accounting.error.period_closed`. `retry` uses the Error Normalisation vocabulary: `no`; `conditional` (only after the caller changes input, state or authority, or establishes the outcome); `unknown` (safety of a resend is not established); `yes` (safe to resend with the same idempotency key, after `retryAfterSeconds` when present).
 
 | Code | Category | HTTP | Retry | Meaning |
 |---|---|---|---|---|
@@ -974,12 +1097,12 @@ Every public failure is an `AccountingPublicError`. `ACCOUNTING_ERROR_CATALOGUE`
 | `ACCOUNTING_UNAUTHENTICATED` | unauthenticated | 401 | conditional | No resolved caller |
 | `ACCOUNTING_FORBIDDEN` | forbidden | 403 | no | Permission, mandate or separation of duties refused |
 | `ACCOUNTING_SCOPE_UNAVAILABLE` | not_found | 404 | no | Resource absent or concealed |
-| `ACCOUNTING_ASSURANCE_REQUIRED` | forbidden | 403 | conditional | Step-up authentication needed; `requirement` returned |
-| `ACCOUNTING_APPROVAL_REQUIRED` | conflict | 409 | conditional | Independent approval is outstanding |
-| `ACCOUNTING_PROCEDURE_REQUIRED` | conflict | 409 | conditional | Governed procedure outcome outstanding |
-| `ACCOUNTING_POLICY_UNQUALIFIED` | conflict | 409 | conditional | Policy, rule profile or legal qualification missing |
+| `ACCOUNTING_ASSURANCE_REQUIRED` | unauthenticated | 401 | conditional | Step-up authentication needed; `requirement` returned |
+| `ACCOUNTING_APPROVAL_REQUIRED` | forbidden | 403 | conditional | Independent approval is outstanding |
+| `ACCOUNTING_PROCEDURE_REQUIRED` | forbidden | 403 | conditional | Governed procedure outcome outstanding |
+| `ACCOUNTING_POLICY_UNQUALIFIED` | unavailable | 503 | conditional | Policy, rule profile or legal qualification missing |
 | `ACCOUNTING_LEGAL_RESTRICTION` | forbidden | 403 | no | Legal or privacy restriction prevents the action |
-| `ACCOUNTING_HOLD_ACTIVE` | conflict | 409 | conditional | Legal hold or restriction blocks disposition or change |
+| `ACCOUNTING_HOLD_ACTIVE` | forbidden | 403 | conditional | Legal hold or restriction blocks disposition or change |
 | `ACCOUNTING_BOOK_NOT_READY` | conflict | 409 | conditional | Book not active or a required dependency is unqualified |
 | `ACCOUNTING_ACCOUNT_INACTIVE` | conflict | 409 | conditional | Account inactive, summary-only or prohibited |
 | `ACCOUNTING_PERIOD_CLOSED` | conflict | 409 | conditional | Effective date in a closing, closed or locked period |
@@ -987,7 +1110,7 @@ Every public failure is an `AccountingPublicError`. `ACCOUNTING_ERROR_CATALOGUE`
 | `ACCOUNTING_UNBALANCED` | invalid | 422 | conditional | Functional debits and credits differ |
 | `ACCOUNTING_RATE_MISSING` | conflict | 409 | conditional | No approved rate for the currency, date and method |
 | `ACCOUNTING_SOURCE_CONFLICT` | conflict | 409 | conditional | Same source revision with different content, or a successor gap |
-| `ACCOUNTING_SOURCE_UNVERIFIED` | forbidden | 403 | conditional | Source owner or evidence cannot be verified |
+| `ACCOUNTING_SOURCE_UNVERIFIED` | unavailable | 503 | conditional | Source owner or evidence cannot be verified |
 | `ACCOUNTING_DUPLICATE_CONFLICT` | conflict | 409 | no | Possible duplicate needing human resolution |
 | `ACCOUNTING_ALLOCATION_EXCEEDED` | conflict | 409 | conditional | Allocation exceeds the open or remaining amount |
 | `ACCOUNTING_RECONCILIATION_VARIANCE` | conflict | 409 | conditional | Unexplained reconciliation variance |
@@ -1008,18 +1131,18 @@ Every public failure is an `AccountingPublicError`. `ACCOUNTING_ERROR_CATALOGUE`
 | `ACCOUNTING_TIME_UNTRUSTED` | unavailable | 503 | yes | Trusted time unavailable for a time-dependent commitment |
 | `ACCOUNTING_EVIDENCE_UNAVAILABLE` | unavailable | 503 | yes | Required evidence custody unavailable |
 | `ACCOUNTING_STORAGE_UNAVAILABLE` | unavailable | 503 | yes | File storage unavailable for the requested file operation |
-| `ACCOUNTING_OUTCOME_UNKNOWN` | unavailable | 503 | yes | Commit or external effect uncertain; resend or reconcile |
+| `ACCOUNTING_OUTCOME_UNKNOWN` | unavailable | 503 | conditional | Commit or external effect uncertain; inspect the operation, then resend with the same key or reconcile |
 | `ACCOUNTING_RECONCILIATION_REQUIRED` | conflict | 409 | conditional | External state must be reconciled before continuing |
 | `ACCOUNTING_JOB_CANCELLED` | conflict | 409 | no | Job was cancelled |
-| `ACCOUNTING_DEADLINE_EXCEEDED` | unavailable | 503 | yes | Attempt or job deadline exceeded |
+| `ACCOUNTING_DEADLINE_EXCEEDED` | unavailable | 503 | conditional | Attempt or job deadline exceeded |
 | `ACCOUNTING_LIMIT_EXCEEDED` | invalid | 413 | conditional | Size, count or quota exceeded |
 | `ACCOUNTING_RATE_LIMITED` | throttled | 429 | yes | Caller or tenant rate limit reached |
 | `ACCOUNTING_INCOMPATIBLE_VERSION` | invalid | 400 | no | Unsupported contract, schema or event version |
-| `ACCOUNTING_UNEXPECTED` | internal | 500 | yes | Unclassified failure; correlation id only |
+| `ACCOUNTING_UNEXPECTED` | internal | 500 | unknown | Unclassified failure; correlation id only |
 
 Rules:
 
-- `outcome` is `rejected` for validation, authentication and authorisation errors, `not_committed` for conflicts and unavailability before commit, `cancelled` for `ACCOUNTING_JOB_CANCELLED`, `uncertain` only for `ACCOUNTING_OUTCOME_UNKNOWN` and `ACCOUNTING_DEADLINE_EXCEEDED`, and `unknown` for `ACCOUNTING_UNEXPECTED`; `committed` never accompanies an error.
+- `outcome` is `rejected` for `invalid`, `unauthenticated` and `forbidden` errors, `not_committed` for conflicts and unavailability before commit, `cancelled` for `ACCOUNTING_JOB_CANCELLED`, `uncertain` only for `ACCOUNTING_OUTCOME_UNKNOWN` and `ACCOUNTING_DEADLINE_EXCEEDED`, and `unknown` for `ACCOUNTING_UNEXPECTED`; `committed` never accompanies an error.
 - Errors never contain amounts, account names, party data, SQL, stack traces, secrets, provider messages or the existence of a concealed resource. `parameters` hold only tokens, counts, field paths and limits.
 - A host that normalises errors through Error Normalisation registers `ACCOUNTING_ERROR_CATALOGUE` and maps by `code`; Accounting does not depend on the host's normaliser to produce its own errors.
 - New codes may be added in a minor contract version; consumers must treat an unknown code by its `category`.
@@ -1033,6 +1156,9 @@ interface AccountingEvent<T extends AccountingEventType = AccountingEventType> {
   readonly eventId: Uuid                          // stable across redelivery; deduplicate on it
   readonly type: T
   readonly schemaVersion: 1
+  readonly source: 'accounting'
+  readonly outcome: 'committed'
+  readonly authorityEpoch: number | null           // null for entity-level events
   readonly tenantId: Uuid
   readonly entityId: Uuid
   readonly bookId: Uuid | null
@@ -1106,28 +1232,41 @@ interface AccountingSourceRegistration {
 - Idempotency is `(tenantId, bookId, ownerRef.owner, ownerRef.id, sourceRevision, component)`. Identical resubmission returns the existing fact with `200`; different content returns `ACCOUNTING_SOURCE_CONFLICT`.
 - A revised business record is a new `sourceRevision` naming its `predecessor`; Accounting supersedes the earlier fact and proposes correction of anything already posted. It never mutates the earlier fact.
 - Admission validates scope, currency, dates and evidence references but not business semantics owned by the source; recognition is proposed and posted under the active policy, possibly automatically under a `StandingMandate`.
-- Source owners may poll `listFacts` or consume `accounting.journal.posted` and `accounting.open-item.changed` to learn the accounting outcome.
+- Source owners poll `getSourceStatus` or consume `accounting.journal.posted` and `accounting.open-item.changed` to learn the accounting outcome.
 
 ### 4.12 Audit evidence, logging and diagnostics
 
-Accounting produces audit assertions through its own durable evidence source; the host binds it to Audit with Audit's relay.
+Accounting produces audit assertions through its own durable evidence source; the host binds it to Audit with Audit's relay (`createAuditRelay({ audit, source: composition.auditSource })`).
 
 ```ts
-interface AuditEvidenceSource {                   // composition.auditSource
-  claim(limit?: number): Promise<readonly { claimId: string; assertion: AccountingAuditAssertion }[]>
-  checkpoint(claimId: string, receipt: { status: 'accepted' | 'duplicate' | 'rejected'; reference?: string }): Promise<void>
+interface AuditEvidenceSource {                   // composition.auditSource; the source shape Audit's relay consumes
+  claim(): Promise<{ claimId: string; event: AccountingAuditContext; assertion: AccountingAuditAssertion } | null>
+  checkpoint(claimId: string, receipt: unknown): Promise<void>   // Audit's accepted, retained receipt, stored as received
 }
-interface AccountingAuditAssertion {
+interface AccountingAuditContext {                // trusted server context; the host's resolveProducer reads it
+  tenantId: Uuid; subjectId: Token | null; assurance: AccountingCaller['assurance']
+  source: 'accounting'; actorKind: 'human' | 'service' | 'delegated' | 'automated'; assuranceRef?: Token
+}
+interface AccountingAuditAssertion {              // exactly Audit's assertion members: no payload or metadata
   sourceEventId: Uuid; type: AccountingAuditType; version: 1
   targetType: AccountingResourceType; targetId: Uuid
   outcome: 'attempted' | 'denied' | 'authorised' | 'committed' | 'failed' | 'compensated' | 'reversed' | 'cancelled' | 'unconfirmed' | 'pending'
-  occurrenceTime: TimeReading; observationTime: TimeReading
+  occurrenceTime: string; observationTime: string  // canonical UTC with milliseconds
   correlation?: string; sourceSequence?: number
-  actor: PrincipalRef; tenantId: Uuid; entityId: Uuid; bookId: Uuid | null
-  details: Readonly<Record<string, string | number | boolean | null>>   // tokens, digests and counts only
 }
-const ACCOUNTING_AUDIT_TYPES: readonly { type: AccountingAuditType; family: number; captureTier: 'mandatory' | 'standard'; outcomes: readonly AccountingAuditAssertion['outcome'][] }[]
+interface AccountingAuditDefinition {             // one per type; the host adds policyRevision and retentionClass
+  source: 'accounting'; type: AccountingAuditType; version: 1
+  family: number; minimumTier: 'standard' | 'controlled' | 'critical'
+  purpose: Token; sensitivity: Token
+  allowedOutcomes: readonly AccountingAuditAssertion['outcome'][]
+  allowedActors: readonly AccountingAuditContext['actorKind'][]
+}
+const ACCOUNTING_AUDIT_TYPES: readonly AccountingAuditDefinition[]
 ```
+
+Audit accepts no arbitrary detail. Accounting keeps the actor, mandate and approval references, rule version, entity, book, before and after digests and safe reason in its own evidence record keyed by `sourceEventId`, readable through the audited resource with its permissions.
+
+`critical` covers posting, correction, period close, reopen and lock, return submission, authority change and disposition; `controlled` covers other approvals, exports, restricted reads and denials; the rest are `standard`. Family numbers are Audit's.
 
 | Audit type family | Types (`accounting.audit.<resource>.<action>`) | Audit family |
 |---|---|---|
@@ -1143,11 +1282,12 @@ Rules:
 - A commitment that requires audit evidence (posting, approval, close, issue, submission, authority change, export, disposition) is recorded with its evidence intent in the same transaction. If the evidence source cannot record the intent the command fails `ACCOUNTING_EVIDENCE_UNAVAILABLE` and nothing commits.
 - Delivery to Audit is asynchronous and at least once; Accounting never treats Audit acceptance as part of its own commit, and readiness reports evidence backlog and age.
 - `composition.auditTypes` are the definitions the host declares to Audit; Accounting does not register them itself.
-- Logs (`accounting.log.*`) and diagnostics (`DiagnosticPort`, `SignalPort`) carry identifiers, states, durations, counts and error codes only, never amounts, party data, narratives, tokens, files or SQL. Absence of logging or observability never changes behaviour.
+- Log events (`ACCOUNTING_LOG_EVENTS`) are `accounting.log.<suffix>`: info `ready`, `shutdown`, `job-started`, `job-completed`, `import-rejected`; warning `source-gap`, `revision-conflict`, `provider-degraded`, `retry-scheduled`, `capacity-warning`, `reconciliation-pending`; error `posting-failed`, `provider-outcome-unknown`, `evidence-delivery-failed`, `outbox-failed`, `integrity-check-failed`, `restore-failed`, `unexpected`. `integrity-check-failed` is `critical` when corruption or loss of isolation requires suspension.
+- Log entries and diagnostics (`DiagnosticPort`, `SignalPort`) carry identifiers, states, durations, counts and error codes only, never amounts, party data, narratives, tokens, files or SQL. Absence of logging or observability never changes behaviour.
 
 ### 4.13 Report source and discovery
 
-- `composition.reportSource` exposes immutable `ReportSnapshot`s and their lines to a host-composed reporting capability: `list({ caller, bookId, kind?, from?, to? })` and `get({ caller, snapshotId })`, both authorised as `report.read`. Snapshots are self-describing (basis, policy revision, rate set, ledger position, digest) so consumers can render without Accounting internals.
+- `composition.reportSource` (§4.16) supplies authorised, qualified snapshots and measures to a host-composed reporting capability, authorised as `report.read`. Snapshots are self-describing (basis, policy revision, rate set, ledger position, digest). Measures carry their currency, dimensions and ledger position, so consumers never recompute a ledger.
 - `composition.discoverySource` returns, for host search and navigation, authorised summaries `{ resource: ResourceRef; title: Reference; state: string; route: string; updatedAt: Instant }` for books, journals, open items, reconciliations, reports and returns. It never returns amounts or party data; Search remains optional and Accounting search works without it.
 
 ### 4.14 Consistency, concurrency, idempotency, jobs and retry
@@ -1160,7 +1300,7 @@ Rules:
 
 **Jobs.** Long or external work (statement and file import, large valuation, report preparation, schedule runs, close checks over large books, export, external submission and synchronisation, authority migration, disposition) returns `202` with an `Operation`. Jobs persist their progress, run through `composition.tasks` with at most `worker-concurrency` concurrent jobs per book, and resume after restart from the last checkpoint. Attempt deadline and job deadline come from Settings; exceeding the job deadline moves the job to `failed` with `ACCOUNTING_DEADLINE_EXCEEDED` or to `reconciliation-required` if an external effect is uncertain.
 
-**Retry.** Accounting retries its own transient failures up to `retry-attempts` with exponential back-off from 30 seconds, capped at 15 minutes, with jitter. It never retries an external submission whose outcome is uncertain; it reads back or synchronises first and, if still uncertain, records `ACCOUNTING_RECONCILIATION_REQUIRED` and emits `accounting.operation.reconciliation-required`. Callers resend only codes whose `retry` is `yes`, with the same idempotency key.
+**Retry.** Accounting retries its own transient failures up to `retry-attempts` with exponential back-off from 30 seconds, capped at 15 minutes, with jitter. It never retries an external submission whose outcome is uncertain; it reads back or synchronises first and, if still uncertain, records `ACCOUNTING_RECONCILIATION_REQUIRED` and emits `accounting.operation.reconciliation-required`. Callers resend automatically only codes whose `retry` is `yes`, with the same idempotency key; after `ACCOUNTING_OUTCOME_UNKNOWN` they call `getOperation` first.
 
 **Cancellation.** `controlOperation({ action: 'cancel' })` stops a job before its commit point and records `cancelled`; work already committed is not undone, and the result says what committed. A cancelled job cannot be resumed; a new command with a new key is required.
 
@@ -1194,13 +1334,12 @@ type AccountingQueryName =
   | 'listJournals' | 'getJournal' | 'listRates' | 'listOpenItems' | 'getOpenItem' | 'listStatements' | 'listReconciliations'
   | 'getReconciliation' | 'listValuations' | 'listAssets' | 'listSchedules' | 'listBudgets' | 'getCommitment' | 'listTax'
   | 'getReturn' | 'queryFinancialReport' | 'getReport' | 'getAuthority' | 'getTransition' | 'getImport' | 'getExport'
-  | 'listExceptions' | 'listOperations' | 'getOperation' | 'getSettings' | 'getHealth'
+  | 'listExceptions' | 'listOperations' | 'getOperation' | 'getSettings' | 'getSourceStatus' | 'getHealth'
 
 type AccountingService =
   { [K in AccountingCommandName]: (event: unknown, input: CommandEnvelope<AccountingCommandPayloads[K]>) => Promise<CommandResult<AccountingCommandResults[K]>> } &
   { [K in AccountingQueryName]: (event: unknown, input: AccountingQueryInputs[K]) => Promise<QueryResult<AccountingQueryResults[K]>> }
-// AccountingCommandResults, AccountingQueryInputs and AccountingQueryResults are exported from /contracts and equal the
-// "Result" column of §4.6; list queries take ListInput<Filter> with the filters published in ACCOUNTING_JSON_SCHEMAS.
+// AccountingCommandResults, AccountingQueryInputs and AccountingQueryResults are defined in §4.6.
 
 interface HttpResponseLike { status: number; headers: Readonly<Record<string, string>>; body: string | Uint8Array | null }
 
@@ -1213,6 +1352,13 @@ interface AccountingOutbox {
 interface AccountingReportSource {
   list(event: unknown, input: { bookId: Uuid; kind?: ReportKind; from?: LocalDate; to?: LocalDate } & ListInput<never>): Promise<QueryResult<Page<ReportSnapshot>>>
   get(event: unknown, input: { bookId: Uuid; snapshotId: Uuid }): Promise<QueryResult<{ snapshot: ReportSnapshot; lines: Page<ReportLine> }>>
+  measures(event: unknown, input: { bookId: Uuid; measures: readonly ReportMeasure[]; range?: { from: LocalDate; to: LocalDate }; asOf?: LocalDate; groupBy?: readonly ('period' | 'account' | 'category' | 'cost-centre' | 'project' | 'party')[] }): Promise<QueryResult<{ ledgerPosition: number; values: readonly MeasureValue[] }>>
+}
+type ReportMeasure = 'revenue' | 'cost' | 'profit' | 'assets' | 'liabilities' | 'equity' | 'cash' | 'receivables-outstanding' | 'payables-outstanding' | 'receivables-aged' | 'payables-aged' | 'budget' | 'valuation'
+interface MeasureValue { measure: ReportMeasure; dimensions: Readonly<Record<string, string>>; money: Money | null; state: 'value' | 'zero' | 'not-applicable' | 'unknown' }
+interface AccountingLogEntry {
+  event: `accounting.log.${string}`; severity: 'info' | 'warning' | 'error' | 'critical'; at: Instant | null
+  correlationId: Token; operation?: OperationName; code?: AccountingErrorCode; attempt?: number; durationMs?: number; scopeRef?: Uuid
 }
 interface AccountingDiscoverySource {
   discover(event: unknown, input: { text?: string; types?: readonly AccountingResourceType[] } & ListInput<never>): Promise<QueryResult<Page<{ resource: ResourceRef; title: Reference; state: string; route: string; updatedAt: Instant }>>>
@@ -1220,14 +1366,16 @@ interface AccountingDiscoverySource {
 
 type AccountingErrorCode = (typeof ACCOUNTING_ERROR_CATALOGUE)['definitions'][number]['code']   // the 49 codes of §4.9
 interface AccountingErrorCatalogue {
-  schemaVersion: 1; source: '@nuxt-layers/accounting'; revision: string
+  schemaVersion: 1; source: 'accounting'; revision: string
   definitions: readonly { inputCode: AccountingErrorCode; code: AccountingErrorCode; category: AccountingPublicError['category']; messageKey: string; retry: AccountingPublicError['retry'] }[]
 }
 
 interface AccountingSettingDeclaration {
   key: `accounting.${string}`; owner: 'accounting'; version: 1; scopes: readonly ('platform' | 'tenant')[]
   visibility: 'server'; sensitivity: 'organisational'; risk: 'low' | 'medium' | 'high'
-  schema: object; default: unknown | null; validate(value: unknown): { valid: true } | { valid: false; reason: Token }
+  schema: unknown                    // Zod schema of the version Configuration's contract requires
+  default: unknown; inherits: 'none'
+  validate(input: { value: unknown }): Promise<boolean>
 }
 
 type AccountingAuditType = `accounting.audit.${string}.${string}`   // the closed list in §4.12
@@ -1238,7 +1386,22 @@ interface AuthorisationPermissionDefinition {   // the Authorisation contract's 
 }
 ```
 
-Every type in this document is exported from `@nuxt-layers/accounting/contracts`, which has no runtime dependency beyond the JSON Schemas and catalogues it exports.
+Every type in this document is exported from `@nuxt-layers/accounting/contracts`, which has no runtime dependency beyond the JSON Schemas and catalogues it exports. `ACCOUNTING_SETTING_DECLARATIONS` is a value of `/server` because it carries schemas.
+
+### 4.17 Capacity, performance and recovery
+
+On declared reference infrastructure, with 100 concurrent authorised sessions across 10 books, 1 million journal lines in a reference book, 100,000 open items, 10,000 statement lines, 10,000 assets and 1,000 active reservations:
+
+| Subject | Target |
+|---|---|
+| Native paged reads | p95 ≤ 500 ms |
+| Validated native journal post, ≤ 100 lines | p95 ≤ 2 s; 20 posts per second sustained across books, including local authority and evidence gates |
+| Million-line trial balance; 10,000-line statement validation | ≤ 60 s each |
+| Full JSON export of the reference dataset | ≤ 5 minutes |
+| Progress or status of long work | available within 2 s |
+| Recovery | no confirmed native effect lost on restart; service restored ≤ 4 hours; backup recovery point ≤ 15 minutes, verified by the host's restore |
+
+A warning is raised at 80 per cent of a configured quota. Overload is bounded by queues and `ACCOUNTING_RATE_LIMITED`; no lock is held across remote work. A restored installation is isolated and reconciled, including with other owners, before promotion. Cached values are derived authorised summaries keyed by installation, tenant, book, caller scope, revision, filters and authority epoch, live at most 5 minutes, and never decide posting, capacity, approval or balances.
 
 ## 5. Permissions
 
@@ -1251,7 +1414,7 @@ Every type in this document is exported from `@nuxt-layers/accounting/contracts`
 | `read` | `accounting.books:view` | low | view | Entities, books, policies, accounts, periods, facts, journals, rates, schedules, settings, authority, exceptions |
 | `administer` | `accounting.books:administer` | high | change | Create and change entities, books and accounts |
 | `policy.manage` | `accounting.policy:manage` | high | change | Propose policy revisions, approve rates, request settings changes |
-| `source.submit` | `accounting.source:submit` | medium | change | Record source facts (registered service callers or qualified accountants) |
+| `source.submit` | `accounting.source:submit` | medium | change | Record source facts (registered service callers or qualified accountants); service callers read the status of their own sources |
 | `journal.prepare` | `accounting.journal:prepare` | medium | change | Save, validate, cancel and correct draft journals; propose write-offs; preview recognition |
 | `journal.post` | `accounting.journal:post` | high | change | Post validated and approved journals |
 | `approve` | `accounting.approval:decide` | high | change | Approve or reject policies, journals, budgets, returns and reports |
@@ -1293,7 +1456,7 @@ Wildcard grants never cover high or critical permissions (Authorisation rule). A
 
 - The provider's `requirement` is honoured. Independently, Accounting requires `aal2` with phishing-resistant authentication no older than 600 seconds for: policy approval and activation; opening balances; manual or control-account posting; corrections and write-offs; approvals above `approvalLimits`; period close, reopen and lock; return submission; authority execution and resolution; bulk exports of restricted fields; and disposition. A shortfall returns `ACCOUNTING_ASSURANCE_REQUIRED` with `requirement`.
 - The approver of a journal, policy, budget amendment or override, reconciliation finish, report or return must differ from its preparer, and a poster of a manual journal must differ from its preparer unless a `StandingMandate` covers the effect. Violations return `ACCOUNTING_FORBIDDEN` with `parameters.reason = 'separation-of-duties'`.
-- Service callers may only perform `source.submit`, `operation.read`, `operations.health` and actions covered by a `StandingMandate`; they never approve, close, issue, submit or change authority.
+- Service callers may only perform `source.submit` (including `getSourceStatus` for their own owner), `operation.read`, `operations.health` and actions covered by a `StandingMandate`; they never approve, close, issue, submit or change authority.
 - Delegated callers act only within `delegation` scope and expiry; delegation never satisfies separation of duties for its delegator.
 
 ### 5.4 Tenancy and isolation
@@ -1351,6 +1514,7 @@ interface AccountingComponentProps {
   scope?: { entityId?: Uuid; bookId?: Uuid }
   apiBase?: string                                  // default: the configured http.base
   messages?: Partial<Record<AccountingMessageKey, string>>
+  resourceId?: Uuid                                 // open one record: journal, open item, reconciliation and so on
 }
 interface AccountingComponentEmits {
   navigate: [route: string]
@@ -1369,6 +1533,8 @@ Embeddable components for other artefacts' screens, read-only, with the same pro
 
 An embeddable without permission renders nothing and emits nothing.
 
+Instances share no mutable presentation state. Unmounting cancels outstanding reads and releases local resources; it never cancels committed work. Component inputs select scope and grant no authority.
+
 ### 6.4 Behaviour obligations of screens
 
 - Commands show the action, scope, effective date and consequences before submission, and require explicit confirmation for posting, approval, close, issue, submission, authority change, export and disposition.
@@ -1376,17 +1542,23 @@ An embeddable without permission renders nothing and emits nothing.
 - Amounts are formatted from exact decimals with currency, scale and sign conventions of the locale; never re-computed in the browser.
 - Stale projections are labelled with their `confirmedAt`; masked fields are labelled as restricted.
 - Long lists are paginated with server cursors; tables support keyboard navigation and announce sort and filter changes.
+- Enter confirms a local value and never posts or approves. Recoverable errors keep draft input; discarding an edited draft warns. A local total is labelled as an estimate until the server confirms it.
+- Bulk actions show the selection, totals by currency and per-item results, never select unseen pages, and never combine separately required approvals.
+- Every state is distinct: loading, confirmed empty, restricted, unavailable or stale, validation or conflict, pending or unknown, and confirmed. Missing data is never shown as zero or success.
+- Screens reflow at 320 CSS pixels and by container width without losing an essential action, offer 44 by 44 CSS pixel touch targets and need no hover.
+- Charts draw only report-source results, have a table alternative, state measure, period, currency and freshness, and never draw missing values as zero or add incompatible currencies.
+- If the required theme or UI composition is missing, presentation fails to activate; the headless surface is unaffected.
 
 ### 6.5 Accessibility and localisation
 
 - Screens must meet WCAG 2.2 level AA: semantic structure, visible focus, keyboard operation for every action, no information conveyed by colour alone, accessible names for every control, error messages associated with their fields, and status changes announced through a polite live region.
-- All visible text comes from the message catalogue `ACCOUNTING_MESSAGES` (default locale `en-GB`), keyed by `AccountingMessageKey`. Key families: `accounting.common.*`, `accounting.nav.*`, `accounting.<screen>.*`, `accounting.state.<record>.<state>`, `accounting.action.<operation>`, `accounting.error.*`, `accounting.help.*`. Keys are part of this contract; new keys may be added in a minor version, existing keys are not repurposed.
+- All visible text comes from the message catalogue `ACCOUNTING_MESSAGES` (default locale `en-GB`, owned under `i18n/`), keyed by `AccountingMessageKey` (`keyof typeof ACCOUNTING_MESSAGES`). Key families: `accounting.screen.<context>.(title|description|empty|loading|unavailable)`, `accounting.field.<model-field>.(label|hint|validation)`, `accounting.action.<operation>.(label|confirm|success|pending|failure)`, `accounting.state.<state>`, `accounting.error.<suffix>`, `accounting.report.<kind>`, `accounting.permission.<suffix>` and `accounting.help.<context>`. Parameters are named and limited to amount and currency, count, date and time, safe field or action, limit, operation reference and permitted period. Keys are part of this contract; new keys may be added in a minor version, existing keys are not repurposed.
 - Hosts override wording through `messages` (§2.2) or component props; overrides never change meaning or remove required warnings.
 - Dates, numbers and currencies are formatted with the user's locale; financial dates are always shown in the book's time zone, labelled.
 
 ### 6.6 Help
 
-`ACCOUNTING_HELP_CONTEXTS` lists stable help context identifiers: `accounting.home`, `accounting.setup`, `accounting.policy`, `accounting.journal`, `accounting.open-items`, `accounting.bank`, `accounting.valuation`, `accounting.assets`, `accounting.schedules`, `accounting.budgets`, `accounting.close`, `accounting.reports`, `accounting.tax`, `accounting.authority`, `accounting.exchange`, `accounting.operations`, `accounting.data`, `accounting.errors`, `accounting.integration`, `accounting.recovery`. Each screen exposes its context; help content is published with the package under `@nuxt-layers/accounting/messages` and may be supplemented by the host. Help explains procedures; it never states legal or tax advice as qualified.
+`ACCOUNTING_HELP_CONTEXTS` lists stable help context identifiers: `accounting.home`, `accounting.setup`, `accounting.policy`, `accounting.journal`, `accounting.open-items`, `accounting.bank`, `accounting.valuation`, `accounting.assets`, `accounting.schedules`, `accounting.budgets`, `accounting.close`, `accounting.reports`, `accounting.tax`, `accounting.authority`, `accounting.exchange`, `accounting.operations`, `accounting.data`, `accounting.errors`, `accounting.integration`, `accounting.recovery`. Each screen exposes its context; native topics are owned under `help/<locale>/<topic>.md`, published as `ACCOUNTING_HELP_TOPICS` (`{ context, locale, audience, title, markdown }`) from `@nuxt-layers/accounting/help`, and may be supplemented by the host. Audience is user, finance administrator, operator or developer, filtered by permission. Unavailable help never disables a financial function. Help explains procedures; it never states legal or tax advice as qualified.
 
 ## 7. Headless surface
 
@@ -1395,7 +1567,7 @@ With `presentation: false` (or `pages.enabled: false` for components without pag
 - the typed service (`composition.service`) and HTTP API (§4.6, §4.7);
 - the typed client (`createAccountingClient`, `useAccounting`);
 - source fact intake, occurrence handling, outbox, audit source, report source and discovery source (§4.10–§4.13);
-- tasks, readiness, permissions, error catalogue, audit types, setting declarations, JSON Schemas, message catalogue and help contexts.
+- tasks, readiness, permissions, error catalogue, audit types, setting declarations, JSON Schemas, message catalogue, help topics and contexts.
 
 No page, component, route, stylesheet or UI dependency is registered; `@nuxt-layers/ui` and Theme Manager are not required. Every function available through a screen is available through the headless surface with identical rules; no rule exists only in a screen.
 
@@ -1449,7 +1621,7 @@ Substitutes for Accounting's providers used in Accounting's own tests must likew
 
 ## 11. Conformance and acceptance
 
-An implementation conforms only when all of the following are evidenced; none is satisfied by this document alone.
+Before implementation, the owner prepares a test specification from the governing design and this contract under the engineering standard. An implementation conforms only when all of the following are evidenced; none is satisfied by this document alone.
 
 | Area | Evidence required |
 |---|---|
@@ -1461,7 +1633,9 @@ An implementation conforms only when all of the following are evidenced; none is
 | Events and evidence | Outbox atomicity; at-least-once delivery with deduplication; evidence intent recorded with each commitment |
 | Degraded operation | Each row of §4.15 exercised |
 | Headless and presentation | Headless suite passes with `presentation: false`; screens pass automated accessibility checks and keyboard walkthroughs at WCAG 2.2 AA |
-| Performance | Targets of the approved design met on the reference infrastructure |
+| Performance | §4.17 targets met on the reference infrastructure |
+| Composition | A fresh host composes headless and with screens from this document alone within 50 non-blank lines |
+| Ergonomics | Representative users complete the design's journeys, and the owner approves the visual review set |
 | Substitutes | `createAccountingTestDouble` passes the same contract test suite as the implementation |
 | Infrastructure | `infrastructure-requirements.json` gates (`DB-01`, `UTC-01`) pass for the target installation |
 
@@ -1475,27 +1649,40 @@ Accounting fixes its side of every interface above. The table records, for each 
 |---|---|---|---|
 | IAM Integration (`caller-resolution`, `access-decision-port`) | `resolveCaller`, `decide` (§3.1) | Contract present but describes the earlier package set; `resolveCaller` and `decide` are declared by ADR-0012 and not yet offered | **Outstanding.** IAM Integration to publish the ADR-0012 shapes; until then hosts adapt Authentication's `getAuthenticatedPrincipal` and Authorisation's `authorise` |
 | Authorisation (via IAM Integration) | Permission definitions (§5.1) | Contract present; definition shape `{ name, description, risk, effect }` | Reconciled for naming and shape. Design right names are mapped to `<resource>:<action>` (§5.1); architecture to confirm the mapping in the capability record |
-| Authentication (via IAM Integration) | `AccountingCaller.assurance` | Contract present: `aal1`/`aal2`, phishing resistance, authentication time | Reconciled. Accounting's 600-second step-up is stricter than Authorisation's 900-second critical default by design |
-| Clock (`current-time`, `temporal-validation`, `temporal-arithmetic`, `time-zone-interpretation`) | `time.read()` returning `TimeReading` | Clock offers `now()`; qualified time evidence is a host obligation under `UTC-01` | **Outstanding.** Clock or infrastructure to publish the qualified-time reading shape (`quality`, `reference`); Audit's `readTime()` is the precedent |
-| Configuration (`setting-declaration`, `effective-settings`) | `settings.read`, `ACCOUNTING_SETTING_DECLARATIONS` | Contract present; scopes platform, tenant, group, account | Reconciled for installation and tenant settings. No book scope: book settings are Accounting-owned policy revisions (§2.4) — architecture to confirm |
+| Authentication (via IAM Integration) | `AccountingCaller` | Contract present: opaque `principalId`, kinds person, service and guest, assurance level `null` for service and guest | Reconciled by the host mapping in §3.1. Accounting's 600-second step-up is stricter than Authorisation's 900-second critical default by design |
+| Clock (`current-time`, `temporal-validation`, `temporal-arithmetic`, `time-zone-interpretation`) | `time.read()` returning `TimeReading`; core package | Contract present: `now()` and readings are never verified; quality evidence is a host obligation; requires Node.js 26.13 or later | Reconciled. The host combines the instant with `UTC-01` evidence |
+| Configuration (`setting-declaration`, `effective-settings`) | `settings.read`, `ACCOUNTING_SETTING_DECLARATIONS` | Contract present: `defineConfigurationSetting`, `catalogue`, `getConfiguration`; scopes platform, tenant, group, account | Reconciled for installation and tenant settings. No book scope: book settings are Accounting-owned policy revisions (§2.4) |
 | Error Normalisation (`normalise-error`) | `ACCOUNTING_ERROR_CATALOGUE` | Contract present: catalogue schema 1 | Reconciled |
-| Audit (`evidence-intake`) | `auditSource` (claim/checkpoint), `ACCOUNTING_AUDIT_TYPES` | Contract present: producer relay and host-declared definitions | Reconciled for relay binding; family assignment in §4.12 to be confirmed by the Audit owner |
+| Audit (`evidence-intake`) | `auditSource` (claim and checkpoint), `ACCOUNTING_AUDIT_TYPES` | Contract present: producer relay, host-declared definitions, assertion without payload | Reconciled for shapes. The contract leaves the receipt type and the source claim semantics to the host binding; family assignments are for the Audit owner to confirm |
 | Message Queue (`message-handoff`, optional) | `outbox` | Contract present: source-owned claim/checkpoint outbox | Reconciled |
 | Storage (`file-placement`, `file-delivery`, `file-deletion`, optional) | `AccountingFileStore` (subset of `StorageService`) | Contract present: `storageFor(consumer)` | Reconciled for the subset used |
 | Theme Manager (`effective-theme`), UI (`component-library`), optional | Presentation (§6) | Contracts present; Theme Manager composition API not yet published | **Outstanding.** Presentation cannot be composed until Theme Manager publishes its composition API; headless operation is unaffected |
 | Legal Compliance (`qualified-constraint`, `rule-qualification`) | `LegalQualificationPort` | No published contract | **Outstanding.** Owner to publish |
 | Privacy (`disclosure-constraint`, `retention-coordination`) | `PrivacyConstraintPort` | No published contract | **Outstanding.** Owner to publish |
 | UUID Generator (`generate-uuid`) | Package dependency (version 7 identifiers) | No published contract | **Outstanding.** Owner to publish |
-| Cryptographic (`content-digests`, `cryptographic-profiles`) | Package dependency (`Digest`) | No published contract | **Outstanding.** Owner to publish |
-| Policy (optional) | `PolicyOutcomePort` | No published contract; not listed in the design's `requires` | **Outstanding.** Architecture to add Policy to the capability record or confirm that governed rule families use another provider |
+| Cryptographic (`content-digests`, `cryptographic-profiles`) | Package dependency (§3.2) | Target contract present: `generateDigest`, `verifyDigest`, profile `sha256-v1`; not yet released | Reconciled for the interface; implementation waits on an accepted Cryptographic release |
+| Policy (optional, when governed policy applies) | `PolicyOutcomePort` | No published contract; the design names no interface identifier, so it is absent from `requires` | **Outstanding.** Policy owner to publish |
 | Workflow (`approval-case`, `approval-outcome`, optional) | `ProcedurePort` | No published contract | **Outstanding.** Owner to publish |
 | Scheduler (`schedule-registration`, `occurrence-dispatch`, optional) | `OccurrencePort`, `handleOccurrence` | No published contract | **Outstanding.** Owner to publish |
 | Integrations (`connection-management`, `provider-operation`, `synchronisation`, optional) | `ExternalAccountingPort` | No published contract | **Outstanding.** Owner to publish, including tax-filing transport |
 | Subscription (`entitlement-decision`, optional) | `EntitlementPort` | No published contract | **Outstanding.** Owner to publish |
 | Party (`party-reference`, optional) | `PartyReferencePort` | No published contract | **Outstanding.** Owner to publish |
 | Export, Notifications, Logging, Observability, Caching, Search (optional) | `DocumentRenderingPort`, `NoticePort`, `DiagnosticPort`, `SignalPort`, `CachePort`, `SearchQueryPort` | No published contracts | **Outstanding.** Owners to publish; Accounting functions fully without them |
-| Consumers: source owners (Billing, Invoice, Payment Gateway, Inventory, Payroll, Order and others) | Source fact intake (§4.11), events (§4.10), embeddables (§6.3) | Consumer contracts not yet published | **Outstanding.** Each consumer to cite `accounting:accounting-source` and register its owner id |
-| Consumers: Reporting, Search | `reportSource`, `discoverySource` (§4.13) | No published contracts | **Outstanding.** Owners to consume these sources rather than Accounting storage |
 | Infrastructure | `accounting-postgresql`, `utc-assurance` | Infrastructure catalogue offers `application-postgresql` and `utc-assurance` | Reconciled for Desktop; other targets not yet catalogued |
+
+Accounting depends on no consumer. Each consumer uses the public operations below under its own host-granted permissions; if Accounting is unavailable it keeps its own facts, shows the accounting outcome as pending and resubmits with the same identifiers. Consumer contracts are not yet published, so each row awaits the consumer's reconciliation.
+
+| Consumer | Submits | Reads | Rule |
+|---|---|---|---|
+| Billing, Order | `recordFact`: charges, obligations, adjustments | `getSourceStatus`, events | Their own effect never depends on posting |
+| Invoice | `recordFact`: issued documents and corrections | `getSourceStatus` (allocated and outstanding amounts), `AccountingOpenItemStatus` | Invoice owns documents; Accounting owns allocation |
+| Payment Gateway | `recordFact`: verified movements, fees, settlements | `getSourceStatus` | A provider capture is not a cleared bank receipt |
+| Subscription | — | `listReconciliations`, `getSourceStatus` | No payment-backed activation without verified evidence |
+| Payroll | `recordFact`: balanced summary liabilities by accounting key, no payee detail | `getSourceStatus` | Posting status is shown separately from the approved run |
+| Employment, Recruitment | — | `listBudgets` | The approved budget id and revision is the financial mandate; it is evidence, not a reservation |
+| Project | `recordFact` where it owns a source | `listBudgets`, `listRates`, `queryFinancialReport` (`budget-actual`) | Missing actuals are unknown, never zero |
+| Manufacturing, Inventory, Asset | `recordFact`: quantities, cost drivers, custody and disposal facts | `listValuations`, `listAssets` | Physical records stay with their owners |
+| Reporting | — | `reportSource` | Never reads Accounting storage |
+| Search | — | `discoverySource` | No amounts or party data |
 
 No port shape in §3 is a claim about another artefact's interface; it is the narrowest shape Accounting will consume, to be bound by the host to the provider's published contract once available.
