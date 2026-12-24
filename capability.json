@@ -263,14 +263,13 @@
       "purpose": "optional component library for the workspace; absent: headless only"
     },
     {
-      "capability": "UuidGenerator",
-      "contractVersion": null,
+      "capability": "UUIDGenerator",
+      "contractVersion": "1",
       "optional": false,
       "interfaces": [
         "generate-uuid"
       ],
-      "purpose": "version 7 identifiers; package dependency once the contract is published",
-      "contractStatus": "unpublished"
+      "purpose": "version 7 identifiers; direct package dependency after acceptance"
     },
     {
       "capability": "Workflow",
