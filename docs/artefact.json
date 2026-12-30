@@ -1,0 +1,629 @@
+{
+  "schemaVersion": 1,
+  "profile": "conceptual",
+  "id": "accounting",
+  "name": "Accounting",
+  "description": "Owns financial recognition, books, journals, receivables and payables, reconciliation, period close, approved budgets, allocations and qualified valuation under native or explicitly selected external authority.",
+  "kind": "capability",
+  "subtype": "service",
+  "classification": "domain",
+  "ownership": "domain",
+  "designRecord": "docs/capabilities/accounting/capability-record.md",
+  "provides": [
+    {
+      "id": "books-and-periods",
+      "type": "service",
+      "description": "Administer entity-scoped books, accounts and controlled accounting periods."
+    },
+    {
+      "id": "journal-posting",
+      "type": "command",
+      "description": "Validate and recognise financial facts through balanced journals and attributable corrections."
+    },
+    {
+      "id": "receivables-payables",
+      "type": "query",
+      "description": "Supply authorised outstanding balances, ageing and settlement status."
+    },
+    {
+      "id": "bank-reconciliation",
+      "type": "service",
+      "description": "Match qualified statement evidence and resolve exceptions."
+    },
+    {
+      "id": "budgets-and-allocations",
+      "type": "service",
+      "description": "Maintain approved financial budgets, allocations and reporting-basis provenance."
+    },
+    {
+      "id": "financial-valuation",
+      "type": "query",
+      "description": "Supply carrying values, depreciation, impairment and recognised cost."
+    },
+    {
+      "id": "financial-reporting",
+      "type": "query",
+      "description": "Supply qualified financial statements, tax-control figures and scoped exports."
+    },
+    {
+      "id": "authority-reconciliation",
+      "type": "service",
+      "description": "Govern native/external authority selection, cutover and uncertain outcomes."
+    },
+    {
+      "id": "financial-operation-result",
+      "type": "data",
+      "description": "Distinguish requested, confirmed and uncertain accounting outcomes."
+    },
+    {
+      "id": "accounting-source",
+      "type": "port",
+      "description": "Qualified source fact intake, revision and recognition receipts."
+    },
+    {
+      "id": "accounting-events",
+      "type": "event",
+      "description": "Committed accounting events and transactional outbox relay."
+    },
+    {
+      "id": "accounting-tasks",
+      "type": "port",
+      "description": "Durable accounting work, occurrence intake and reconciliation."
+    },
+    {
+      "id": "accounting-errors",
+      "type": "errors",
+      "description": "Source-owned stable error definitions and safe outcome projection."
+    },
+    {
+      "id": "accounting-http",
+      "type": "http-api",
+      "description": "Versioned authorised HTTP mapping of typed operations."
+    },
+    {
+      "id": "accounting-presentation",
+      "type": "presentation",
+      "description": "Optional complete accounting workspace and scoped embedding."
+    },
+    {
+      "id": "help-resources",
+      "type": "data",
+      "description": "Source-owned contextual finance help."
+    },
+    {
+      "id": "internationalisation-resources",
+      "type": "data",
+      "description": "Namespaced accounting messages and locale contribution."
+    },
+    {
+      "id": "accounting-portability",
+      "type": "service",
+      "description": "Staged validated imports, qualified exports and disposition."
+    },
+    {
+      "id": "accounting-settings",
+      "type": "configuration",
+      "description": "Governed financial settings and effective revision."
+    },
+    {
+      "id": "accounting-health",
+      "type": "query",
+      "description": "Qualified readiness, work status and redacted operational evidence."
+    },
+    {
+      "id": "accounting-report-source",
+      "type": "data",
+      "description": "Scoped authoritative financial snapshots, measures and change positions."
+    },
+    {
+      "id": "accounting-tax",
+      "type": "service",
+      "description": "Qualified tax control, return preparation and confirmed filing status."
+    },
+    {
+      "id": "accounting-schedules",
+      "type": "service",
+      "description": "Financial schedules and controlled occurrence processing."
+    }
+  ],
+  "requires": [
+    {
+      "id": "audit",
+      "interface": "evidence-intake",
+      "optional": false,
+      "scope": "Required accountable evidence"
+    },
+    {
+      "id": "caching",
+      "interface": "cache-invalidation",
+      "optional": true,
+      "scope": "Selected acceleration",
+      "absenceMode": "Disable unsafe cache"
+    },
+    {
+      "id": "caching",
+      "interface": "cache-read",
+      "optional": true,
+      "scope": "Selected acceleration",
+      "absenceMode": "Read authoritative source"
+    },
+    {
+      "id": "caching",
+      "interface": "cache-write",
+      "optional": true,
+      "scope": "Selected acceleration",
+      "absenceMode": "Read authoritative source"
+    },
+    {
+      "id": "clock",
+      "interface": "current-time",
+      "optional": false,
+      "scope": "Durable and timed operations"
+    },
+    {
+      "id": "clock",
+      "interface": "temporal-arithmetic",
+      "optional": false,
+      "scope": "Financial schedules and periods"
+    },
+    {
+      "id": "clock",
+      "interface": "temporal-validation",
+      "optional": false,
+      "scope": "Time and date validation"
+    },
+    {
+      "id": "clock",
+      "interface": "time-zone-interpretation",
+      "optional": false,
+      "scope": "Book calendar"
+    },
+    {
+      "id": "configuration",
+      "interface": "effective-settings",
+      "optional": false,
+      "scope": "Governed settings"
+    },
+    {
+      "id": "configuration",
+      "interface": "setting-declaration",
+      "optional": false,
+      "scope": "Registered settings"
+    },
+    {
+      "id": "cryptographic",
+      "interface": "content-digests",
+      "optional": false,
+      "scope": "Canonical evidence commitments"
+    },
+    {
+      "id": "cryptographic",
+      "interface": "cryptographic-profiles",
+      "optional": false,
+      "scope": "Qualified digest profiles"
+    },
+    {
+      "id": "error-normalisation",
+      "interface": "normalise-error",
+      "optional": false,
+      "scope": "Shared errors"
+    },
+    {
+      "id": "export",
+      "interface": "generate-file",
+      "optional": true,
+      "scope": "Selected expanded exports",
+      "absenceMode": "Native JSON/CSV"
+    },
+    {
+      "id": "export",
+      "interface": "render-document",
+      "optional": true,
+      "scope": "Selected formatted export",
+      "absenceMode": "Native JSON/CSV"
+    },
+    {
+      "id": "iam-integration",
+      "interface": "access-decision-port",
+      "optional": false,
+      "scope": "Protected operation"
+    },
+    {
+      "id": "iam-integration",
+      "interface": "caller-resolution",
+      "optional": false,
+      "scope": "Protected operation"
+    },
+    {
+      "id": "integrations",
+      "interface": "connection-management",
+      "optional": true,
+      "scope": "Selected external connection",
+      "absenceMode": "No selected connection activation"
+    },
+    {
+      "id": "integrations",
+      "interface": "provider-operation",
+      "optional": true,
+      "scope": "Selected external authority, feed or filing",
+      "absenceMode": "No external mode without provider; native books independent"
+    },
+    {
+      "id": "integrations",
+      "interface": "synchronisation",
+      "optional": true,
+      "scope": "Selected external synchronisation",
+      "absenceMode": "Hold affected remote work"
+    },
+    {
+      "id": "legal-compliance",
+      "interface": "qualified-constraint",
+      "optional": false,
+      "scope": "Applicable financial and legal qualification"
+    },
+    {
+      "id": "legal-compliance",
+      "interface": "rule-qualification",
+      "optional": false,
+      "scope": "Applicable rule qualification"
+    },
+    {
+      "id": "logging",
+      "interface": "diagnostic-intake",
+      "optional": true,
+      "scope": "Selected diagnosis",
+      "absenceMode": "Bounded degraded diagnostics"
+    },
+    {
+      "id": "message-queue",
+      "interface": "message-handoff",
+      "optional": true,
+      "scope": "Distributed event delivery",
+      "absenceMode": "Durable local outbox; selected distributed relay unavailable"
+    },
+    {
+      "id": "notifications",
+      "interface": "notice-intake",
+      "optional": true,
+      "scope": "Selected notice delivery",
+      "absenceMode": "Workspace status"
+    },
+    {
+      "id": "observability",
+      "interface": "signal-intake",
+      "optional": true,
+      "scope": "Selected telemetry",
+      "absenceMode": "Redacted local health remains"
+    },
+    {
+      "id": "party",
+      "interface": "party-reference",
+      "optional": true,
+      "scope": "Selected qualified party source",
+      "absenceMode": "Qualified manual evidence or hold unresolved operation"
+    },
+    {
+      "id": "privacy",
+      "interface": "disclosure-constraint",
+      "optional": false,
+      "scope": "Live protection"
+    },
+    {
+      "id": "privacy",
+      "interface": "retention-coordination",
+      "optional": false,
+      "scope": "Live rights and retention"
+    },
+    {
+      "id": "scheduler",
+      "interface": "occurrence-dispatch",
+      "optional": true,
+      "scope": "Unattended work",
+      "absenceMode": "Manual authorised initiation only"
+    },
+    {
+      "id": "scheduler",
+      "interface": "schedule-registration",
+      "optional": true,
+      "scope": "Unattended work",
+      "absenceMode": "Manual authorised initiation only"
+    },
+    {
+      "id": "search",
+      "interface": "search-query",
+      "optional": true,
+      "scope": "Selected reusable discovery",
+      "absenceMode": "Native structured search"
+    },
+    {
+      "id": "storage",
+      "interface": "file-deletion",
+      "optional": true,
+      "scope": "Selected object custody",
+      "absenceMode": "Hold affected disposal"
+    },
+    {
+      "id": "storage",
+      "interface": "file-delivery",
+      "optional": true,
+      "scope": "Selected object custody",
+      "absenceMode": "No object delivery"
+    },
+    {
+      "id": "storage",
+      "interface": "file-placement",
+      "optional": true,
+      "scope": "Selected object custody",
+      "absenceMode": "Bounded protected database staging"
+    },
+    {
+      "id": "subscription",
+      "interface": "entitlement-decision",
+      "optional": true,
+      "scope": "Policy-mandated entitlement",
+      "absenceMode": "Refuse affected action where mandatory"
+    },
+    {
+      "id": "theme-manager",
+      "interface": "effective-theme",
+      "optional": true,
+      "scope": "Optional GUI",
+      "absenceMode": "Headless only"
+    },
+    {
+      "id": "ui",
+      "interface": "component-library",
+      "optional": true,
+      "scope": "Optional GUI",
+      "absenceMode": "Headless only"
+    },
+    {
+      "id": "random-signature",
+      "interface": "generate-uuid",
+      "optional": false,
+      "scope": "Owned identities"
+    },
+    {
+      "id": "workflow",
+      "interface": "approval-case",
+      "optional": true,
+      "scope": "Mandated procedure",
+      "absenceMode": "Hold action requiring missing case"
+    },
+    {
+      "id": "workflow",
+      "interface": "approval-outcome",
+      "optional": true,
+      "scope": "Mandated procedure",
+      "absenceMode": "Refuse action requiring missing outcome"
+    }
+  ],
+  "relationships": [
+    {
+      "target": "order",
+      "type": "information-exchange",
+      "rationale": "Commercial commitments and fulfilment evidence do not automatically establish financial recognition."
+    },
+    {
+      "target": "invoice",
+      "type": "information-exchange",
+      "rationale": "Issued documents and charge evidence inform financial recognition; Accounting owns AR/AP and settlement views."
+    },
+    {
+      "target": "billing",
+      "type": "information-exchange",
+      "rationale": "Issued documents and charge evidence inform financial recognition; Accounting owns AR/AP and settlement views."
+    },
+    {
+      "target": "inventory",
+      "type": "information-exchange",
+      "rationale": "Operational quantities, production and handling cost evidence inform qualified valuation and allocation without transferring stock authority."
+    },
+    {
+      "target": "manufacturing",
+      "type": "information-exchange",
+      "rationale": "Operational quantities, production and handling cost evidence inform qualified valuation and allocation without transferring stock authority."
+    },
+    {
+      "target": "warehouse",
+      "type": "information-exchange",
+      "rationale": "Operational quantities, production and handling cost evidence inform qualified valuation and allocation without transferring stock authority."
+    },
+    {
+      "target": "logistics",
+      "type": "information-exchange",
+      "rationale": "Operational quantities, production and handling cost evidence inform qualified valuation and allocation without transferring stock authority."
+    },
+    {
+      "target": "asset",
+      "type": "information-exchange",
+      "rationale": "Asset stewardship evidence informs capitalisation, depreciation and carrying value."
+    },
+    {
+      "target": "employment",
+      "type": "information-exchange",
+      "rationale": "Approved employment, time and payroll liability facts inform recognition; Accounting does not calculate pay."
+    },
+    {
+      "target": "payroll",
+      "type": "information-exchange",
+      "rationale": "Approved employment, time and payroll liability facts inform recognition; Accounting does not calculate pay."
+    },
+    {
+      "target": "time-attendance",
+      "type": "information-exchange",
+      "rationale": "Approved employment, time and payroll liability facts inform recognition; Accounting does not calculate pay."
+    },
+    {
+      "target": "party",
+      "type": "information-exchange",
+      "rationale": "Qualified counterparty references identify debtor and creditor contexts."
+    },
+    {
+      "target": "payment-gateway",
+      "type": "information-exchange",
+      "rationale": "Confirmed settlement, fee and refund evidence supports reconciliation."
+    },
+    {
+      "target": "integrations",
+      "type": "information-exchange",
+      "rationale": "Optional external accounting or banking authority uses provider-neutral connection and transport; native operation remains available."
+    },
+    {
+      "target": "identity",
+      "type": "information-exchange",
+      "rationale": "Trusted scope, assurance, permitted settings, time and legal constraints qualify protected financial operations."
+    },
+    {
+      "target": "authentication",
+      "type": "information-exchange",
+      "rationale": "Trusted scope, assurance, permitted settings, time and legal constraints qualify protected financial operations."
+    },
+    {
+      "target": "authorisation",
+      "type": "information-exchange",
+      "rationale": "Trusted scope, assurance, permitted settings, time and legal constraints qualify protected financial operations."
+    },
+    {
+      "target": "configuration",
+      "type": "information-exchange",
+      "rationale": "Trusted scope, assurance, permitted settings, time and legal constraints qualify protected financial operations."
+    },
+    {
+      "target": "clock",
+      "type": "information-exchange",
+      "rationale": "Trusted scope, assurance, permitted settings, time and legal constraints qualify protected financial operations."
+    },
+    {
+      "target": "privacy",
+      "type": "information-exchange",
+      "rationale": "Trusted scope, assurance, permitted settings, time and legal constraints qualify protected financial operations."
+    },
+    {
+      "target": "legal-compliance",
+      "type": "information-exchange",
+      "rationale": "Trusted scope, assurance, permitted settings, time and legal constraints qualify protected financial operations."
+    },
+    {
+      "target": "reporting",
+      "type": "information-exchange",
+      "rationale": "Authorised financial statements and derived views preserve source authority."
+    },
+    {
+      "target": "publisher",
+      "type": "information-exchange",
+      "rationale": "Authorised financial statements and derived views preserve source authority."
+    },
+    {
+      "target": "export",
+      "type": "information-exchange",
+      "rationale": "Authorised financial statements and derived views preserve source authority."
+    },
+    {
+      "target": "audit",
+      "type": "information-exchange",
+      "rationale": "Independent evidence custody and diagnostics do not establish financial posting."
+    },
+    {
+      "target": "logging",
+      "type": "information-exchange",
+      "rationale": "Independent evidence custody and diagnostics do not establish financial posting."
+    },
+    {
+      "target": "product",
+      "type": "information-exchange",
+      "rationale": "Source-owned commercial or project evidence may inform recognition, never automatic posting."
+    },
+    {
+      "target": "pricing",
+      "type": "information-exchange",
+      "rationale": "Source-owned commercial or project evidence may inform recognition, never automatic posting."
+    },
+    {
+      "target": "project",
+      "type": "information-exchange",
+      "rationale": "Source-owned commercial or project evidence may inform recognition, never automatic posting."
+    },
+    {
+      "target": "checkout",
+      "type": "information-exchange",
+      "rationale": "Source-owned commercial or project evidence may inform recognition, never automatic posting."
+    },
+    {
+      "target": "message-queue",
+      "type": "information-exchange",
+      "rationale": "Qualified public contribution or coordination; Accounting retains financial authority."
+    },
+    {
+      "target": "scheduler",
+      "type": "information-exchange",
+      "rationale": "Qualified public contribution or coordination; Accounting retains financial authority."
+    },
+    {
+      "target": "workflow",
+      "type": "information-exchange",
+      "rationale": "Qualified public contribution or coordination; Accounting retains financial authority."
+    },
+    {
+      "target": "subscription",
+      "type": "information-exchange",
+      "rationale": "Qualified public contribution or coordination; Accounting retains financial authority."
+    },
+    {
+      "target": "notifications",
+      "type": "information-exchange",
+      "rationale": "Qualified public contribution or coordination; Accounting retains financial authority."
+    },
+    {
+      "target": "search",
+      "type": "information-exchange",
+      "rationale": "Qualified public contribution or coordination; Accounting retains financial authority."
+    },
+    {
+      "target": "caching",
+      "type": "information-exchange",
+      "rationale": "Qualified public contribution or coordination; Accounting retains financial authority."
+    },
+    {
+      "target": "observability",
+      "type": "information-exchange",
+      "rationale": "Qualified public contribution or coordination; Accounting retains financial authority."
+    },
+    {
+      "target": "storage",
+      "type": "information-exchange",
+      "rationale": "Qualified public contribution or coordination; Accounting retains financial authority."
+    },
+    {
+      "target": "help",
+      "type": "information-exchange",
+      "rationale": "Qualified public contribution or coordination; Accounting retains financial authority."
+    },
+    {
+      "target": "localisation",
+      "type": "information-exchange",
+      "rationale": "Qualified public contribution or coordination; Accounting retains financial authority."
+    },
+    {
+      "target": "recruitment",
+      "type": "information-exchange",
+      "rationale": "Qualified public contribution or coordination; Accounting retains financial authority."
+    },
+    {
+      "target": "verification",
+      "type": "information-exchange",
+      "rationale": "Qualified public contribution or coordination; Accounting retains financial authority."
+    }
+  ],
+  "governingDecisions": [
+    "ADR-0001",
+    "ADR-0002",
+    "ADR-0012",
+    "ADR-0016",
+    "ADR-0017",
+    "ADR-0018",
+    "ADR-0019"
+  ],
+  "unresolvedRelationships": [],
+  "presentation": "optional"
+}
